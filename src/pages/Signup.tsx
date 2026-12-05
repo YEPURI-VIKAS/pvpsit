@@ -40,7 +40,7 @@ const Signup = () => {
           <Link to="/" className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 rounded-[8px] bg-[#f5f7fa] border border-[#111827]/[0.08] flex items-center justify-center p-1 overflow-hidden shrink-0">
               <img
-                src="/college-logo.png"
+                src={`${import.meta.env.BASE_URL}college-logo.png`}
                 alt="PVPSIT Logo"
                 className="w-full h-full object-contain"
                 onError={(e) => {

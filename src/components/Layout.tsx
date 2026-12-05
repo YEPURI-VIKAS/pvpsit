@@ -43,7 +43,7 @@ const Sidebar = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-8 h-8 rounded-[6px] border border-[#111827]/[0.08] bg-[#f5f7fa] flex items-center justify-center p-0.5 overflow-hidden shrink-0">
             <img
-              src="/college-logo.png"
+              src={`${import.meta.env.BASE_URL}college-logo.png`}
               alt="PVPSIT Logo"
               className="w-full h-full object-contain"
               onError={(e) => {

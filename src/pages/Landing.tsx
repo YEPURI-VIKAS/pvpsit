@@ -155,7 +155,7 @@ const Landing = () => {
           <Link to="/" className="flex items-center gap-2.5 min-w-0">
             <div className="w-8 h-8 rounded-[8px] bg-[#f5f7fa] border border-[#111827]/[0.08] flex items-center justify-center p-0.5 overflow-hidden shrink-0">
               <img
-                src="/college-logo.png"
+                src={`${import.meta.env.BASE_URL}college-logo.png`}
                 alt="PVPSIT Logo"
                 className="w-full h-full object-contain"
                 onError={(e) => {
@@ -196,7 +196,7 @@ const Landing = () => {
         <div className="relative z-10 max-w-3xl mx-auto text-center flex flex-col items-center">
           <div className="inline-flex items-center gap-2.5 mb-7 px-3 py-1.5 rounded-full bg-white border border-[#111827]/[0.08]">
             <img
-              src="/college-logo.png"
+              src={`${import.meta.env.BASE_URL}college-logo.png`}
               alt="PVPSIT"
               className="w-5 h-5 object-contain rounded-[4px]"
               onError={(e) => {
