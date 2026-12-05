@@ -1,5 +1,5 @@
 ﻿import { useState, useEffect } from 'react';
-import { Plus, Search, Filter, Download, Monitor, Cpu, Armchair, BookOpen } from 'lucide-react';
+import { Plus, Search, Filter, Download, Monitor, Cpu, Armchair, BookOpen, Wifi, Volume2 } from 'lucide-react';
 import Modal from '../components/ui/Modal';
 import { api, uploadImage } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
@@ -104,6 +104,10 @@ const Assets = () => {
         return <BookOpen size={16} strokeWidth={1.5} className="text-[#4b5565]" />;
       case 'Furniture':
         return <Armchair size={16} strokeWidth={1.5} className="text-[#4b5565]" />;
+      case 'Network':
+        return <Wifi size={16} strokeWidth={1.5} className="text-[#4b5565]" />;
+      case 'Audio':
+        return <Volume2 size={16} strokeWidth={1.5} className="text-[#4b5565]" />;
       default:
         return <Monitor size={16} strokeWidth={1.5} className="text-[#4b5565]" />;
     }
@@ -139,11 +143,13 @@ const Assets = () => {
       const saved = await api.post<Asset>('/assets', assetToInsert);
       setAssets([saved, ...assets]);
 
-      window.dispatchEvent(
-        new CustomEvent('pvpsit_show_toast', {
-          detail: { title: 'Asset added', desc: `${assetToInsert.name} added to inventory.` },
-        })
-      );
+      if (!isAdmin) {
+        window.dispatchEvent(
+          new CustomEvent('pvpsit_show_toast', {
+            detail: { title: 'Asset added', desc: `${assetToInsert.name} added to inventory.` },
+          })
+        );
+      }
 
       setIsModalOpen(false);
       setNewAsset({
@@ -171,11 +177,13 @@ const Assets = () => {
       await api.delete(`/assets/${id}`);
       setAssets((prev) => prev.filter((a) => a.id !== id));
 
-      window.dispatchEvent(
-        new CustomEvent('pvpsit_show_toast', {
-          detail: { title: 'Asset removed', desc: `Asset ${id} deleted.` },
-        })
-      );
+      if (!isAdmin) {
+        window.dispatchEvent(
+          new CustomEvent('pvpsit_show_toast', {
+            detail: { title: 'Asset removed', desc: `Asset ${id} deleted.` },
+          })
+        );
+      }
     } catch (error) {
       console.error('Error deleting asset:', error);
       alert('Failed to delete asset.');
@@ -213,7 +221,7 @@ const Assets = () => {
           <h1 className="text-[28px] leading-[1.15] font-medium text-[#111827]">Assets</h1>
           <p className="text-[14px] text-[#4b5565] mt-1">Departmental equipment and furniture registry</p>
         </div>
-        <div className="flex gap-2.5 w-full sm:w-auto">
+        <div className="flex flex-wrap gap-2.5 w-full sm:w-auto shrink-0">
           <button
             type="button"
             onClick={handleExport}
@@ -265,6 +273,8 @@ const Assets = () => {
                 <option value="Electronics">Electronics</option>
                 <option value="Equipment">Equipment</option>
                 <option value="Furniture">Furniture</option>
+                <option value="Network">Network</option>
+                <option value="Audio">Audio</option>
                 <option value="Other">Other</option>
               </select>
             </div>
@@ -392,6 +402,8 @@ const Assets = () => {
                 <option>Electronics</option>
                 <option>Equipment</option>
                 <option>Furniture</option>
+                <option>Network</option>
+                <option>Audio</option>
                 <option>Other</option>
               </select>
             </div>

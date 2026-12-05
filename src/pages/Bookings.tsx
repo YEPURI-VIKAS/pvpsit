@@ -78,32 +78,22 @@ const Bookings = () => {
         }
       }
 
-      const ownerEmail = localStorage.getItem(`pvpsit_booking_owner_${id}`);
-      const ownerRole = localStorage.getItem(`pvpsit_booking_owner_role_${id}`) || 'Student';
-      if (ownerEmail && bookingItem) {
+      // Backend WebSocket & polling deliver live status notifications to the booking owner.
+      if (bookingItem) {
         const title =
           status === 'Confirmed'
-            ? 'Booking confirmed'
+            ? 'Booking approved'
             : status === 'Rejected'
             ? 'Booking rejected'
             : `Booking ${status}`;
-        const desc =
-          status === 'Confirmed'
-            ? `Booking for ${bookingItem.location} was confirmed.`
-            : status === 'Rejected'
-            ? `Booking for ${bookingItem.location} was declined by an administrator.`
-            : `Booking for ${bookingItem.location} changed to ${status}.`;
-
-        const notifKey = `pvpsit_notifications_${ownerEmail}_${ownerRole}`;
-        const existing: any[] = JSON.parse(localStorage.getItem(notifKey) || '[]');
-        const isDup = existing.slice(0, 5).some((n: any) => n.title === title && n.desc === desc);
-        if (!isDup) {
-          const newNotif = { id: Date.now(), title, desc, time: 'Just now', unread: true };
-          const updated = [newNotif, ...existing];
-          localStorage.setItem(notifKey, JSON.stringify(updated));
-          localStorage.setItem('pvpsit_notifications', JSON.stringify(updated));
-          window.dispatchEvent(new Event('pvpsit_notifications_updated'));
-        }
+        window.dispatchEvent(
+          new CustomEvent('pvpsit_show_toast', {
+            detail: {
+              title,
+              desc: `${bookingItem.location} (${bookingItem.title})`,
+            },
+          })
+        );
       }
     } catch (error) {
       console.error('Error updating booking status:', error);
@@ -271,6 +261,13 @@ const Bookings = () => {
         localStorage.setItem(`pvpsit_booking_owner_${savedId}`, user.email);
         localStorage.setItem(`pvpsit_booking_owner_role_${savedId}`, user?.user_metadata?.role || 'Student');
 
+        const knownStatusKey = `pvpsit_known_booking_statuses_${user.email.toLowerCase()}`;
+        try {
+          const knownMap = JSON.parse(localStorage.getItem(knownStatusKey) || '{}');
+          knownMap[String(savedId)] = 'Pending';
+          localStorage.setItem(knownStatusKey, JSON.stringify(knownMap));
+        } catch {}
+
         window.dispatchEvent(
           new CustomEvent('pvpsit_show_toast', {
             detail: {
@@ -325,7 +322,7 @@ const Bookings = () => {
           <h1 className="text-[28px] leading-[1.15] font-medium text-[#111827]">Bookings</h1>
           <p className="text-[14px] text-[#4b5565] mt-1">Room reservations, daily schedule, and approval queue</p>
         </div>
-        <div className="flex gap-2.5 w-full sm:w-auto">
+        <div className="flex flex-wrap gap-2.5 w-full sm:w-auto shrink-0">
           <button
             type="button"
             onClick={handleExport}
@@ -484,7 +481,7 @@ const Bookings = () => {
                               <div className="flex items-center gap-2 shrink-0">
                                 <span
                                   className={`px-2 py-0.5 rounded-[6px] text-[12px] font-medium ${
-                                    item.status === 'Confirmed'
+                                    item.status === 'Confirmed' || item.status === 'Approved'
                                       ? 'bg-[#16a34a]/10 text-[#15803d]'
                                       : item.status === 'Rejected'
                                       ? 'bg-[#dc2626]/10 text-[#dc2626]'
@@ -761,7 +758,7 @@ const Bookings = () => {
                   <option value="">Select asset</option>
                   {assets.map((a) => (
                     <option key={a.id} value={a.id}>
-                      {a.name} ({a.id}) Â· {a.location}
+                      {a.name} ({a.id}) · {a.location}
                     </option>
                   ))}
                 </select>
@@ -868,7 +865,7 @@ const Bookings = () => {
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded-[6px] text-[12px] font-medium ${
-                        selectedBooking.status === 'Confirmed'
+                        selectedBooking.status === 'Confirmed' || selectedBooking.status === 'Approved'
                           ? 'bg-[#16a34a]/10 text-[#15803d]'
                           : selectedBooking.status === 'Rejected'
                           ? 'bg-[#dc2626]/10 text-[#dc2626]'
@@ -885,7 +882,7 @@ const Bookings = () => {
                   </p>
                   <p className="text-[13px] text-[#4b5565]">
                     {selectedBooking.organizer}
-                    {selectedBooking.organizerEmail ? ` Â· ${selectedBooking.organizerEmail}` : ''}
+                    {selectedBooking.organizerEmail ? ` · ${selectedBooking.organizerEmail}` : ''}
                   </p>
                 </div>
 
@@ -952,7 +949,7 @@ const Bookings = () => {
                                 <div className="min-w-0">
                                   <p className="text-[13px] font-medium text-[#111827] truncate">{ast.name}</p>
                                   <p className="text-[12px] text-[#6b7487] truncate">
-                                    {ast.category} Â· {ast.status}
+                                    {ast.category} · {ast.status}
                                   </p>
                                 </div>
                               </div>

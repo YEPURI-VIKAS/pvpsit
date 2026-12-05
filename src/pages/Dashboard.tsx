@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { api } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 
 const CustomTooltip = ({ active, payload, label }: any) => {
   if (active && payload && payload.length) {
@@ -39,6 +40,8 @@ interface StatItem {
 
 const Dashboard = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const notificationKey = `pvpsit_notifications_${user?.email}_${user?.user_metadata?.role || 'guest'}`;
   const [isGenerating, setIsGenerating] = useState(false);
   const [reportGenerated, setReportGenerated] = useState(false);
 
@@ -143,7 +146,7 @@ const Dashboard = () => {
         {
           title: 'Total assets',
           value: totalAssets.toString(),
-          change: `${activeAssets} active Â· ${inactiveAssets} in repair`,
+          change: `${activeAssets} active · ${inactiveAssets} in repair`,
           trend: inactiveAssets === 0 ? 'up' : 'down',
           icon: Users,
           path: '/assets',
@@ -223,7 +226,7 @@ const Dashboard = () => {
   };
 
   const loadNotifications = () => {
-    const saved = localStorage.getItem('pvpsit_notifications');
+    const saved = localStorage.getItem(notificationKey);
     let activities: any[] = [];
     if (saved) {
       try {

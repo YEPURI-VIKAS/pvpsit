@@ -42,7 +42,8 @@ const getCategory = (title: string): Category => {
     t.includes('booked') ||
     t.includes('approval') ||
     t.includes('approved') ||
-    t.includes('confirmed')
+    t.includes('confirmed') ||
+    t.includes('rejected')
   ) {
     return 'booking';
   }
@@ -167,9 +168,15 @@ const Notifications = () => {
       t.includes('booked') ||
       t.includes('approval') ||
       t.includes('approved') ||
-      t.includes('confirmed')
+      t.includes('confirmed') ||
+      t.includes('rejected')
     ) {
-      navigate('/bookings', { state: { tab: 'pending' } });
+      const isAdmin = user?.user_metadata?.role === 'Admin';
+      if (isAdmin && (t.includes('new booking') || t.includes('pending'))) {
+        navigate('/bookings', { state: { tab: 'pending' } });
+      } else {
+        navigate('/bookings');
+      }
     } else if (t.includes('maintenance') || t.includes('ticket') || t.includes('repaired')) {
       navigate('/maintenance');
     } else if (t.includes('asset') || t.includes('inventory')) {
@@ -491,7 +498,7 @@ const Notifications = () => {
         {filtered.length > ITEMS_PER_PAGE && (
           <div className="px-5 py-3.5 border-t border-[#111827]/[0.08] flex items-center justify-between bg-[#f5f7fa]/50">
             <p className="font-mono text-[12px] text-[#6b7487] tabular-nums">
-              {(currentPage - 1) * ITEMS_PER_PAGE + 1}â€“{Math.min(currentPage * ITEMS_PER_PAGE, filtered.length)} of{' '}
+              {(currentPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(currentPage * ITEMS_PER_PAGE, filtered.length)} of{' '}
               {filtered.length}
             </p>
             <div className="flex items-center gap-2">

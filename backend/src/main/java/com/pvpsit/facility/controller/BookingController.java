@@ -31,8 +31,8 @@ public class BookingController {
         Booking saved = bookingRepository.save(booking);
         // Only admins need to see new booking requests
         notificationService.sendNotificationToRole("Admin",
-            "New Booking Request",
-            "A new booking request has been submitted for " + saved.getLocation() + ".");
+            "New booking request",
+            "A booking request was submitted for " + saved.getLocation() + ".");
         return ResponseEntity.ok(saved);
     }
 
@@ -44,15 +44,23 @@ public class BookingController {
             booking.setStatus(status);
             Booking saved = bookingRepository.save(booking);
 
-            String title = "Booking " + status;
-            String desc = "Confirmed".equals(status)
-                ? "Great news! Your booking for " + saved.getLocation() + " has been confirmed."
-                : "Rejected".equals(status)
-                ? "Your booking for " + saved.getLocation() + " has been rejected by the admin."
-                : "Your booking for " + saved.getLocation() + " status changed to: " + status + ".";
+            String title = "Confirmed".equalsIgnoreCase(status)
+                ? "Booking confirmed"
+                : "Rejected".equalsIgnoreCase(status)
+                ? "Booking rejected"
+                : "Booking " + status;
+            String desc = "Confirmed".equalsIgnoreCase(status)
+                ? "Your booking for " + saved.getLocation() + " has been confirmed."
+                : "Rejected".equalsIgnoreCase(status)
+                ? "Your booking for " + saved.getLocation() + " was rejected by an administrator."
+                : "Your booking for " + saved.getLocation() + " changed to " + status + ".";
 
-            // Only students should see booking confirmations/rejections
-            notificationService.sendNotificationToRole("Student", title, desc);
+            String organizerEmail = saved.getOrganizerEmail();
+            if (organizerEmail != null && !organizerEmail.trim().isEmpty()) {
+                notificationService.sendNotificationToUser(organizerEmail.trim(), title, desc);
+            } else {
+                notificationService.sendNotificationToRole("Student", title, desc);
+            }
             return ResponseEntity.ok(saved);
         }).orElse(ResponseEntity.notFound().build());
     }

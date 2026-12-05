@@ -89,7 +89,7 @@
   }
 
   .animate-page-enter {
-    animation: pageEnter 320ms var(--ease-architectural) both;
+    animation: pageEnter 320ms var(--ease-architectural);
   }
 
   .animate-menu-enter {

@@ -50,7 +50,8 @@ public class AuthController {
         String email = request.get("email");
         String password = request.get("password");
         String fullName = request.get("fullName");
-        String role = request.get("role");
+        String requestedRole = request.get("role");
+        String role = "Faculty / Staff".equals(requestedRole) ? "Faculty / Staff" : "Student";
 
         if (userRepository.existsByEmail(email)) {
             return ResponseEntity.badRequest().body(Map.of("message", "Email address already in use."));

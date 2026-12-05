@@ -138,7 +138,15 @@ const Facilities = () => {
   };
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
-  const [newFacility, setNewFacility] = useState({
+  const [newFacility, setNewFacility] = useState<{
+    id: string;
+    name: string;
+    type: string;
+    capacity: number | '';
+    status: string;
+    equipment: string;
+    image: string;
+  }>({
     id: '',
     name: '',
     type: 'Classroom',
@@ -214,7 +222,10 @@ const Facilities = () => {
       id: newFacility.id,
       name: newFacility.name,
       type: newFacility.type,
-      capacity: newFacility.capacity,
+      capacity:
+        typeof newFacility.capacity === 'number' && !Number.isNaN(newFacility.capacity)
+          ? newFacility.capacity
+          : 1,
       status: newFacility.status,
       equipment: equipmentArray.length > 0 ? equipmentArray : ['None'],
       image: newFacility.image,
@@ -347,6 +358,13 @@ const Facilities = () => {
       if (user?.email) {
         localStorage.setItem(`pvpsit_booking_owner_${id}`, user.email);
         localStorage.setItem(`pvpsit_booking_owner_role_${id}`, user?.user_metadata?.role || 'Student');
+
+        const knownStatusKey = `pvpsit_known_booking_statuses_${user.email.toLowerCase()}`;
+        try {
+          const knownMap = JSON.parse(localStorage.getItem(knownStatusKey) || '{}');
+          knownMap[String(id)] = 'Pending';
+          localStorage.setItem(knownStatusKey, JSON.stringify(knownMap));
+        } catch {}
 
         window.dispatchEvent(
           new CustomEvent('pvpsit_show_toast', {
@@ -637,7 +655,13 @@ const Facilities = () => {
                 type="number"
                 min="1"
                 value={newFacility.capacity}
-                onChange={(e) => setNewFacility({ ...newFacility, capacity: parseInt(e.target.value) })}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setNewFacility({
+                    ...newFacility,
+                    capacity: val === '' ? '' : parseInt(val, 10),
+                  });
+                }}
                 className="w-full h-9 px-3 border border-[#111827]/[0.14] rounded-[8px] text-[14px] font-mono tabular-nums focus:border-[#111827] outline-none"
               />
             </div>
@@ -703,7 +727,7 @@ const Facilities = () => {
               <div>
                 <h3 className="text-[18px] font-medium text-[#111827]">{selectedFacility.name}</h3>
                 <p className="text-[13px] text-[#6b7487]">
-                  <span className="font-mono tabular-nums">{selectedFacility.id}</span> Â· {selectedFacility.type}
+                  <span className="font-mono tabular-nums">{selectedFacility.id}</span> · {selectedFacility.type}
                 </p>
               </div>
             </div>
@@ -790,7 +814,7 @@ const Facilities = () => {
 
             <div className="bg-[#f5f7fa] p-3.5 rounded-[8px] border border-[#111827]/[0.08] text-[13px] text-[#4b5565]">
               Booking <span className="font-medium text-[#111827]">{selectedFacility?.name}</span> (
-              <span className="font-mono tabular-nums">{selectedFacility?.id}</span>) Â· max{' '}
+              <span className="font-mono tabular-nums">{selectedFacility?.id}</span>) · max{' '}
               <span className="font-mono tabular-nums">{selectedFacility?.capacity}</span> seats
             </div>
 

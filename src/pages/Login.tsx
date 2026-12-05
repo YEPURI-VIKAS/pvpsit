@@ -105,7 +105,7 @@ const Login = () => {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="block w-full h-10 pl-9 pr-3 bg-white border border-[#111827]/[0.14] rounded-[8px] text-[14px] text-[#111827] placeholder-[#6b7487] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15 transition-[border-color,box-shadow] duration-150"
-                  placeholder="name@pvpsit.edu.in"
+                  placeholder="name@pvpsit.edu"
                 />
               </div>
             </div>

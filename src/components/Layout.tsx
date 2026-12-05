@@ -12,6 +12,8 @@ import {
   UserCircle,
   Menu,
   X,
+  CheckCircle2,
+  XCircle,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api, checkAndReleaseFacilities } from '../lib/api';
@@ -132,13 +134,20 @@ interface NotificationItem {
   unread: boolean;
 }
 
+interface ToastItem {
+  id: number;
+  title: string;
+  desc: string;
+}
+
 const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [toast, setToast] = useState<{ title: string; desc: string } | null>(null);
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const toastTimersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
 
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const addNotifRef = useRef<(title: string, desc: string) => void>(() => {});
@@ -215,19 +224,62 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
     window.dispatchEvent(new Event('pvpsit_notifications_updated'));
   };
 
+  const dismissToast = (id: number) => {
+    if (toastTimersRef.current[id]) {
+      clearTimeout(toastTimersRef.current[id]);
+      delete toastTimersRef.current[id];
+    }
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const showPopupToast = (title: string, desc: string) => {
+    const now = Date.now();
+    const normTitle = title.trim().toLowerCase();
+    const normDesc = desc.trim().toLowerCase();
+    const toastId = now + Math.floor(Math.random() * 1000);
+
+    setToasts((prev) => {
+      const recentlyShown = prev.some(
+        (t) => t.title.trim().toLowerCase() === normTitle && t.desc.trim().toLowerCase() === normDesc
+      );
+      if (recentlyShown) return prev;
+      return [{ id: toastId, title, desc }, ...prev].slice(0, 3);
+    });
+
+    if (toastTimersRef.current[toastId]) {
+      clearTimeout(toastTimersRef.current[toastId]);
+    }
+    toastTimersRef.current[toastId] = setTimeout(() => {
+      dismissToast(toastId);
+    }, 6500);
+  };
+
+  useEffect(() => {
+    return () => {
+      Object.values(toastTimersRef.current).forEach((timer) => clearTimeout(timer));
+    };
+  }, []);
+
   useEffect(() => {
     addNotifRef.current = (title: string, desc: string) => {
+      const now = Date.now();
       const existing: NotificationItem[] = JSON.parse(localStorage.getItem(notificationKey) || '[]');
-      const isDup = existing.slice(0, 10).some((n) => n.title === title && n.desc === desc);
-      if (isDup) return;
-      const newNotif: NotificationItem = { id: Date.now(), title, desc, time: 'Just now', unread: true };
+      const normTitle = title.trim().toLowerCase();
+      const normDesc = desc.trim().toLowerCase();
+      const isRecentDup = existing.slice(0, 10).some((n) => {
+        const sameText =
+          n.title.trim().toLowerCase() === normTitle && n.desc.trim().toLowerCase() === normDesc;
+        const withinWindow = typeof n.id === 'number' && now - n.id < 15000;
+        return sameText && withinWindow;
+      });
+      if (isRecentDup) return;
+      const newNotif: NotificationItem = { id: now, title, desc, time: 'Just now', unread: true };
       const newNotifs = [newNotif, ...existing];
       localStorage.setItem(notificationKey, JSON.stringify(newNotifs));
       localStorage.setItem('pvpsit_notifications', JSON.stringify(newNotifs));
       window.dispatchEvent(new Event('pvpsit_notifications_updated'));
       setNotifications(newNotifs);
-      setToast({ title, desc });
-      setTimeout(() => setToast(null), 4000);
+      showPopupToast(title, desc);
     };
   });
 
@@ -251,6 +303,19 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
     };
     window.addEventListener('pvpsit_notifications_updated', handleSync);
 
+    const handleStorage = (e: StorageEvent) => {
+      if (e.key === notificationKey && e.newValue) {
+        try {
+          const parsed: NotificationItem[] = JSON.parse(e.newValue);
+          setNotifications(parsed);
+          if (parsed.length > 0 && parsed[0].unread) {
+            showPopupToast(parsed[0].title, parsed[0].desc);
+          }
+        } catch {}
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+
     const handleToast = (e: any) => {
       if (e.detail && e.detail.title) {
         addNotifRef.current(e.detail.title, e.detail.desc);
@@ -260,42 +325,142 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
 
     return () => {
       window.removeEventListener('pvpsit_notifications_updated', handleSync);
+      window.removeEventListener('storage', handleStorage);
       window.removeEventListener('pvpsit_show_toast', handleToast);
     };
   }, [notificationKey]);
 
+  // Live WebSocket connection for instant cross-device notifications
   useEffect(() => {
-    const isAdminUser = user?.user_metadata?.role === 'Admin';
-    if (!isAdminUser) return;
+    if (!user?.email) return;
 
-    let knownPendingIds = new Set<string | number>();
-    let isFirst = true;
+    const resolveWsUrl = () => {
+      const explicitWs = import.meta.env.VITE_WS_URL;
+      if (explicitWs) return explicitWs;
+      const apiBase = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL;
+      if (apiBase && /^https?:\/\//i.test(apiBase)) {
+        return apiBase.replace(/^http/i, 'ws').replace(/\/api\/?$/, '') + '/ws';
+      }
+      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${proto}//${window.location.host}/ws`;
+    };
 
-    const checkNewBookings = async () => {
+    let ws: WebSocket | null = null;
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let unmounted = false;
+
+    const connect = () => {
+      if (unmounted) return;
       try {
-        const bookings = await api.get<any[]>('/bookings');
-        const pending = bookings.filter((b) => b.status === 'Pending');
+        ws = new WebSocket(resolveWsUrl());
+        ws.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(event.data);
+            if (!payload || !payload.title) return;
 
-        if (!isFirst) {
-          pending.forEach((b) => {
-            if (!knownPendingIds.has(b.id)) {
-              addNotifRef.current(
-                'New booking request',
-                `A booking request was submitted for ${b.location}`
-              );
+            const userEmail = user?.email?.toLowerCase();
+            const userRole = (user?.user_metadata?.role || '').toLowerCase();
+
+            if (payload.email && payload.email.toLowerCase() !== userEmail) return;
+            if (!payload.email && payload.role && payload.role.toLowerCase() !== userRole) return;
+
+            addNotifRef.current(payload.title, payload.desc || '');
+            if (payload.title.toLowerCase().includes('booking')) {
+              window.dispatchEvent(new Event('bookings_auto_updated'));
             }
-          });
-        }
-
-        knownPendingIds = new Set(pending.map((b) => b.id));
-        isFirst = false;
+          } catch {}
+        };
+        ws.onclose = () => {
+          if (!unmounted) {
+            reconnectTimer = setTimeout(connect, 3000);
+          }
+        };
+        ws.onerror = () => {
+          ws?.close();
+        };
       } catch {}
     };
 
-    checkNewBookings();
-    const iv = setInterval(checkNewBookings, 15000);
+    connect();
+    return () => {
+      unmounted = true;
+      if (reconnectTimer) clearTimeout(reconnectTimer);
+      if (ws) ws.close();
+    };
+  }, [user?.email, user?.user_metadata?.role]);
+
+  // Polling fallback: Admin new Pending bookings + User booking approval/rejection status changes
+  useEffect(() => {
+    if (!user?.email) return;
+    const isAdminUser = user?.user_metadata?.role === 'Admin';
+    const userEmailLower = user.email.toLowerCase();
+    const knownStatusKey = `pvpsit_known_booking_statuses_${userEmailLower}`;
+
+    let knownPendingIds = new Set<string | number>();
+    let isFirstAdminPoll = true;
+
+    const pollBookings = async () => {
+      try {
+        const bookings = await api.get<any[]>('/bookings');
+
+        if (isAdminUser) {
+          const pending = bookings.filter((b) => b.status === 'Pending');
+          if (!isFirstAdminPoll) {
+            pending.forEach((b) => {
+              if (!knownPendingIds.has(b.id)) {
+                addNotifRef.current(
+                  'New booking request',
+                  `A booking request was submitted for ${b.location}.`
+                );
+              }
+            });
+          }
+          knownPendingIds = new Set(pending.map((b) => b.id));
+          isFirstAdminPoll = false;
+        }
+
+        // Check booking status transitions for the current user's own requests
+        let knownMap: Record<string, string> = {};
+        try {
+          knownMap = JSON.parse(localStorage.getItem(knownStatusKey) || '{}');
+        } catch {}
+
+        let updatedMap = { ...knownMap };
+        let statusChanged = false;
+
+        bookings.forEach((b) => {
+          const isOwner =
+            (b.organizerEmail && b.organizerEmail.toLowerCase() === userEmailLower) ||
+            Boolean(knownMap[String(b.id)]);
+          if (!isOwner) return;
+
+          const idKey = String(b.id);
+          const prevStatus = knownMap[idKey];
+          const currStatus = b.status;
+
+          if (prevStatus && prevStatus !== currStatus && (currStatus === 'Confirmed' || currStatus === 'Rejected')) {
+            const title = currStatus === 'Confirmed' ? 'Booking confirmed' : 'Booking rejected';
+            const desc =
+              currStatus === 'Confirmed'
+                ? `Your booking for ${b.location} has been confirmed.`
+                : `Your booking for ${b.location} was rejected by an administrator.`;
+            addNotifRef.current(title, desc);
+            statusChanged = true;
+          }
+          updatedMap[idKey] = currStatus;
+        });
+
+        localStorage.setItem(knownStatusKey, JSON.stringify(updatedMap));
+        if (statusChanged) {
+          window.dispatchEvent(new Event('bookings_auto_updated'));
+        }
+      } catch {}
+    };
+
+    pollBookings();
+    const iv = setInterval(pollBookings, 5000);
     return () => clearInterval(iv);
-  }, [user?.user_metadata?.role]);
+  }, [user?.email, user?.user_metadata?.role]);
 
   const handleMarkAllAsRead = () => {
     const updated = notifications.map((n) => ({ ...n, unread: false }));
@@ -323,10 +488,9 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
     }
   };
 
-  const handleToastClick = () => {
-    if (!toast) return;
-    const t = toast.title.toLowerCase();
-    setToast(null);
+  const handleToastClick = (item: ToastItem) => {
+    const t = item.title.toLowerCase();
+    dismissToast(item.id);
     if (t.includes('booking') || t.includes('booked') || t.includes('approval') || t.includes('approved') || t.includes('confirmed') || t.includes('rejected')) {
       navigate('/bookings');
     } else if (t.includes('maintenance') || t.includes('ticket') || t.includes('repaired') || t.includes('status updated')) {
@@ -344,27 +508,55 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
 
   return (
     <>
-      {toast && (
+      {toasts.length > 0 && (
         <div
-          onClick={handleToastClick}
-          className="fixed bottom-6 left-4 right-4 md:left-auto md:bottom-auto md:top-16 md:right-6 surface-floating px-4 py-3.5 rounded-[12px] flex items-start gap-3 z-[100] md:max-w-sm cursor-pointer animate-menu-enter"
+          aria-live="polite"
+          className="fixed bottom-5 left-4 right-4 md:left-auto md:bottom-auto md:top-16 md:right-6 z-[100] flex flex-col gap-2.5 md:w-96 pointer-events-none"
         >
-          <span className="w-2 h-2 bg-[#111827] rounded-full mt-1.5 shrink-0" />
-          <div className="flex-1 min-w-0">
-            <h4 className="font-medium text-[14px] text-[#111827] leading-5">{toast.title}</h4>
-            <p className="text-[13px] text-[#4b5565] mt-0.5 leading-5">{toast.desc}</p>
-          </div>
-          <button
-            type="button"
-            aria-label="Dismiss notification"
-            onClick={(e) => {
-              e.stopPropagation();
-              setToast(null);
-            }}
-            className="w-6 h-6 flex items-center justify-center text-[#6b7487] hover:text-[#111827] rounded-[6px] hover:bg-[#eceff4] shrink-0 cursor-pointer"
-          >
-            <X size={14} strokeWidth={1.5} />
-          </button>
+          {toasts.map((item) => {
+            const lower = item.title.toLowerCase();
+            const isConfirmed = lower.includes('confirmed') || lower.includes('approved');
+            const isRejected = lower.includes('rejected') || lower.includes('declined');
+            return (
+              <div
+                key={item.id}
+                onClick={() => handleToastClick(item)}
+                role="status"
+                className="pointer-events-auto bg-[#111827] text-white border border-white/10 shadow-[0_12px_32px_rgba(17,24,39,0.24)] px-4 py-3.5 rounded-[12px] flex items-start gap-3 cursor-pointer animate-menu-enter"
+              >
+                <div className="mt-0.5 shrink-0">
+                  {isConfirmed ? (
+                    <CheckCircle2 size={18} strokeWidth={1.5} className="text-[#4ade80]" />
+                  ) : isRejected ? (
+                    <XCircle size={18} strokeWidth={1.5} className="text-[#f87171]" />
+                  ) : (
+                    <Bell size={18} strokeWidth={1.5} className="text-white/80" />
+                  )}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <h4 className="font-medium text-[14px] text-white leading-5">{item.title}</h4>
+                    <span className="font-mono text-[11px] text-white/55 shrink-0">Live</span>
+                  </div>
+                  <p className="text-[13px] text-white/80 mt-0.5 leading-5">{item.desc}</p>
+                  <span className="inline-block text-[12px] font-medium text-white underline underline-offset-2 mt-1.5">
+                    View details
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Dismiss notification"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    dismissToast(item.id);
+                  }}
+                  className="w-6 h-6 flex items-center justify-center text-white/60 hover:text-white rounded-[6px] hover:bg-white/10 shrink-0 cursor-pointer"
+                >
+                  <X size={14} strokeWidth={1.5} />
+                </button>
+              </div>
+            );
+          })}
         </div>
       )}
 
@@ -419,7 +611,7 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
                         <div className="min-w-0">
                           <p className="font-medium text-[14px] text-[#111827] truncate">{facility.name}</p>
                           <p className="text-[12px] text-[#6b7487] font-mono tabular-nums">
-                            {facility.id} Â· {facility.type}
+                            {facility.id} · {facility.type}
                           </p>
                         </div>
                       </div>
@@ -447,7 +639,7 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
                         <div className="min-w-0">
                           <p className="font-medium text-[14px] text-[#111827] truncate">{asset.name}</p>
                           <p className="text-[12px] text-[#6b7487] font-mono tabular-nums truncate">
-                            {asset.id} Â· {asset.location}
+                            {asset.id} · {asset.location}
                           </p>
                         </div>
                       </div>
@@ -477,7 +669,7 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
                         <div className="min-w-0">
                           <p className="font-medium text-[14px] text-[#111827] truncate">{ticket.title}</p>
                           <p className="text-[12px] text-[#6b7487] font-mono tabular-nums truncate">
-                            {ticket.id} Â· {ticket.location}
+                            {ticket.id} · {ticket.location}
                           </p>
                         </div>
                       </div>

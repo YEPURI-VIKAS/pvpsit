@@ -29,6 +29,9 @@ public class Booking {
     @Column
     private String facilityId;
 
+    @Column
+    private String assetId;
+
     public Booking() {}
 
     public Booking(String id, String title, String time, String location, String organizer, String status) {
@@ -56,4 +59,6 @@ public class Booking {
     public void setStatus(String status) { this.status = status; }
     public String getFacilityId() { return facilityId; }
     public void setFacilityId(String facilityId) { this.facilityId = facilityId; }
+    public String getAssetId() { return assetId; }
+    public void setAssetId(String assetId) { this.assetId = assetId; }
 }

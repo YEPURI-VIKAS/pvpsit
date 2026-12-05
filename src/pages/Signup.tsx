@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { DoorOpen, Mail, Lock, User, AlertCircle, CheckCircle2, Shield } from 'lucide-react';
+import { DoorOpen, Mail, Lock, User, AlertCircle, CheckCircle2, Shield, ChevronDown } from 'lucide-react';
 
 const Signup = () => {
   const [name, setName] = useState('');
@@ -158,12 +158,15 @@ const Signup = () => {
                       id="signup-role"
                       value={role}
                       onChange={(e) => setRole(e.target.value)}
-                      className="block w-full h-10 pl-9 pr-3 bg-white border border-[#111827]/[0.14] rounded-[8px] text-[14px] text-[#111827] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15 transition-[border-color,box-shadow] duration-150"
+                      style={{ WebkitAppearance: 'none', appearance: 'none' }}
+                      className="w-full h-10 pl-9 pr-9 appearance-none bg-white border border-[#111827]/[0.14] rounded-[8px] text-[14px] text-[#111827] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15 transition-[border-color,box-shadow] duration-150 cursor-pointer"
                     >
                       <option value="Student">Student</option>
                       <option value="Faculty / Staff">Faculty / Staff</option>
-                      <option value="Admin">Admin</option>
                     </select>
+                    <div className="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none">
+                      <ChevronDown size={15} strokeWidth={1.5} className="text-[#6b7487]" />
+                    </div>
                   </div>
                 </div>
 

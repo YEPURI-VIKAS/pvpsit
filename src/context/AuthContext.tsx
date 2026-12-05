@@ -47,20 +47,27 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (token && storedUser) {
       try {
         setUser(JSON.parse(storedUser));
-        // Verify token with backend
-        api.get<any>('/auth/profile').then(profile => {
-           setUser(mapBackendUser(profile));
-           localStorage.setItem('app_user', JSON.stringify(mapBackendUser(profile)));
-        }).catch(() => {
-           localStorage.removeItem('jwt_token');
-           localStorage.removeItem('app_user');
-           setUser(null);
-        });
       } catch (e) {
         console.error("Failed to parse user from local storage", e);
       }
+      // Verify token with backend before clearing loading state
+      api.get<any>('/auth/profile').then(profile => {
+        const mapped = mapBackendUser(profile);
+        setUser(mapped);
+        localStorage.setItem('app_user', JSON.stringify(mapped));
+      }).catch((err: unknown) => {
+        const status = (err as { status?: number } | null)?.status;
+        if (status === 401 || status === 403) {
+          localStorage.removeItem('jwt_token');
+          localStorage.removeItem('app_user');
+          setUser(null);
+        }
+      }).finally(() => {
+        setLoading(false);
+      });
+    } else {
+      setLoading(false);
     }
-    setLoading(false);
   }, []);
 
   const setAuthData = (token: string, userData: any) => {

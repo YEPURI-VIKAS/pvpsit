@@ -7,6 +7,7 @@ import com.pvpsit.facility.repository.BookingRepository;
 import com.pvpsit.facility.service.NotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -16,6 +17,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -170,6 +172,7 @@ public class FacilityController {
     }
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Facility> createFacility(@RequestBody Facility facility) {
         Facility saved = facilityRepository.save(facility);
         notificationService.sendNotification(
@@ -181,6 +184,7 @@ public class FacilityController {
 
     @PatchMapping("/{id}")
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Facility> updateFacility(@PathVariable String id, @RequestBody Facility facilityDetails) {
         return facilityRepository.findById(id).map(facility -> {
             if (facilityDetails.getName() != null) facility.setName(facilityDetails.getName());
@@ -194,7 +198,22 @@ public class FacilityController {
         }).orElse(ResponseEntity.notFound().build());
     }
 
+    @PatchMapping("/{id}/status")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Facility> updateFacilityStatus(@PathVariable String id, @RequestBody Map<String, String> request) {
+        String status = request.get("status");
+        if (status == null || status.trim().isEmpty()) {
+            return ResponseEntity.badRequest().build();
+        }
+        return facilityRepository.findById(id).map(facility -> {
+            facility.setStatus(status.trim());
+            Facility updated = facilityRepository.save(facility);
+            return ResponseEntity.ok(updated);
+        }).orElse(ResponseEntity.notFound().build());
+    }
+
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<?> deleteFacility(@PathVariable String id) {
         return facilityRepository.findById(id).map(facility -> {
             facilityRepository.delete(facility);

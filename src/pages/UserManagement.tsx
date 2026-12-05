@@ -8,9 +8,9 @@ import {
   Clock,
   ChevronDown,
   ChevronUp,
-  X,
   AlertTriangle,
 } from 'lucide-react';
+import Modal from '../components/ui/Modal';
 import { api } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -510,53 +510,41 @@ const UserManagement = () => {
         )}
       </div>
 
-      {deleteModal.open && deleteModal.user && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-[#111827]/35 transition-opacity duration-150"
-            onClick={() => setDeleteModal({ open: false, user: null })}
-          />
-          <div className="relative surface-floating rounded-[16px] p-6 w-full max-w-md animate-menu-enter">
-            <button
-              type="button"
-              onClick={() => setDeleteModal({ open: false, user: null })}
-              className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center text-[#6b7487] hover:text-[#111827] rounded-[8px] hover:bg-[#eceff4] cursor-pointer"
-            >
-              <X size={16} strokeWidth={1.5} />
-            </button>
-            <div className="space-y-4">
-              <div className="w-10 h-10 rounded-[10px] bg-[#dc2626]/10 flex items-center justify-center">
-                <AlertTriangle size={18} strokeWidth={1.5} className="text-[#dc2626]" />
-              </div>
-              <div>
-                <h3 className="text-[18px] font-medium text-[#111827]">Delete user</h3>
-                <p className="text-[13px] text-[#4b5565] mt-1">
-                  Remove <span className="font-medium text-[#111827]">{deleteModal.user.fullName}</span> (
-                  {deleteModal.user.email})? This revokes their active access.
-                </p>
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setDeleteModal({ open: false, user: null })}
-                  className="h-9 px-4 rounded-[8px] bg-[#eceff4] hover:bg-[#e2e6ee] text-[13px] font-medium text-[#111827] cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  disabled={actionLoading === deleteModal.user.id}
-                  className="h-9 px-4 bg-[#dc2626] hover:bg-[#b91c1c] text-white rounded-[8px] text-[13px] font-medium disabled:opacity-60 inline-flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Trash2 size={14} strokeWidth={1.5} />
-                  {actionLoading === deleteModal.user.id ? 'Deleting' : 'Delete user'}
-                </button>
-              </div>
+      <Modal
+        isOpen={Boolean(deleteModal.open && deleteModal.user)}
+        onClose={() => setDeleteModal({ open: false, user: null })}
+        title="Delete user"
+      >
+        {deleteModal.user && (
+          <div className="space-y-4">
+            <div className="w-10 h-10 rounded-[10px] bg-[#dc2626]/10 flex items-center justify-center">
+              <AlertTriangle size={18} strokeWidth={1.5} className="text-[#dc2626]" />
+            </div>
+            <p className="text-[13px] text-[#4b5565]">
+              Remove <span className="font-medium text-[#111827]">{deleteModal.user.fullName}</span> (
+              {deleteModal.user.email})? This revokes their active access.
+            </p>
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#111827]/[0.08]">
+              <button
+                type="button"
+                onClick={() => setDeleteModal({ open: false, user: null })}
+                className="h-9 px-4 rounded-[8px] bg-[#eceff4] hover:bg-[#e2e6ee] text-[13px] font-medium text-[#111827] cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={actionLoading === deleteModal.user.id}
+                className="h-9 px-4 bg-[#dc2626] hover:bg-[#b91c1c] text-white rounded-[8px] text-[13px] font-medium disabled:opacity-60 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 size={14} strokeWidth={1.5} />
+                {actionLoading === deleteModal.user.id ? 'Deleting' : 'Delete user'}
+              </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 };

@@ -67,7 +67,7 @@ const Maintenance = () => {
       const saved = await api.post<Ticket>('/tickets', ticketToInsert);
       setTickets([saved, ...tickets]);
 
-      if (user?.email) {
+      if (user?.email && !isAdmin) {
         window.dispatchEvent(
           new CustomEvent('pvpsit_show_toast', {
             detail: {
@@ -110,11 +110,13 @@ const Maintenance = () => {
       await api.delete(`/tickets/${id}`);
       setTickets((prev) => prev.filter((t) => t.id !== id));
 
-      window.dispatchEvent(
-        new CustomEvent('pvpsit_show_toast', {
-          detail: { title: 'Ticket deleted', desc: `Ticket ${id} removed.` },
-        })
-      );
+      if (!isAdmin) {
+        window.dispatchEvent(
+          new CustomEvent('pvpsit_show_toast', {
+            detail: { title: 'Ticket deleted', desc: `Ticket ${id} removed.` },
+          })
+        );
+      }
     } catch (error) {
       console.error('Error deleting ticket:', error);
       alert('Failed to delete ticket.');
@@ -152,7 +154,7 @@ const Maintenance = () => {
           <h1 className="text-[28px] leading-[1.15] font-medium text-[#111827]">Maintenance</h1>
           <p className="text-[14px] text-[#4b5565] mt-1">Facility repair requests and resolution queue</p>
         </div>
-        <div className="flex gap-2.5 w-full sm:w-auto">
+        <div className="flex flex-wrap gap-2.5 w-full sm:w-auto shrink-0">
           <button
             type="button"
             onClick={handleExport}
@@ -200,9 +202,11 @@ const Maintenance = () => {
                 className="bg-transparent border-none outline-none cursor-pointer text-[13px] font-medium text-[#111827]"
               >
                 <option value="All">Status: All</option>
+                <option value="Open">Open</option>
                 <option value="Pending">Pending</option>
                 <option value="In Progress">In Progress</option>
                 <option value="Completed">Completed</option>
+                <option value="Resolved">Resolved</option>
               </select>
             </div>
             <div className="flex items-center gap-2 h-9 px-3 bg-white border border-[#111827]/[0.1] rounded-[8px]">
@@ -230,28 +234,28 @@ const Maintenance = () => {
           ) : filteredTickets.length === 0 ? (
             <div className="text-center py-14 text-[#6b7487] text-[14px]">No maintenance tickets found</div>
           ) : (
-            <table className="w-full text-left border-collapse whitespace-nowrap min-w-[880px]">
+            <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="bg-[#f5f7fa]/70 text-[#6b7487] text-[12px] font-medium border-b border-[#111827]/[0.08]">
-                  <th className="px-5 py-3">Ticket</th>
-                  <th className="px-5 py-3">Issue</th>
-                  <th className="px-5 py-3">Location</th>
-                  <th className="px-5 py-3">Priority</th>
-                  <th className="px-5 py-3">Status</th>
-                  <th className="px-5 py-3">Assigned to</th>
-                  <th className="px-5 py-3">Date</th>
-                  <th className="px-5 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Ticket</th>
+                  <th className="px-4 py-3">Issue</th>
+                  <th className="px-4 py-3">Location</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Priority</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Status</th>
+                  <th className="px-4 py-3">Assigned to</th>
+                  <th className="px-4 py-3 whitespace-nowrap">Date</th>
+                  {isAdmin && <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#111827]/[0.06] text-[13px]">
                 {filteredTickets.map((ticket) => (
                   <tr key={ticket.id} className="hover:bg-[#f5f7fa]/60 transition-colors duration-150">
-                    <td className="px-5 py-3.5 font-mono text-[12px] text-[#111827] font-medium tabular-nums">
+                    <td className="px-4 py-3.5 font-mono text-[12px] text-[#111827] font-medium tabular-nums whitespace-nowrap">
                       {ticket.id}
                     </td>
-                    <td className="px-5 py-3.5 font-medium text-[#111827]">{ticket.title}</td>
-                    <td className="px-5 py-3.5 text-[#4b5565]">{ticket.location}</td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-4 py-3.5 font-medium text-[#111827]">{ticket.title}</td>
+                    <td className="px-4 py-3.5 text-[#4b5565]">{ticket.location}</td>
+                    <td className="px-4 py-3.5 whitespace-nowrap">
                       <span
                         className={`inline-flex items-center px-2 py-0.5 rounded-[6px] text-[12px] font-medium ${
                           ticket.priority === 'High'
@@ -264,11 +268,11 @@ const Maintenance = () => {
                         {ticket.priority}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5">
+                    <td className="px-4 py-3.5 whitespace-nowrap">
                       <span className="inline-flex items-center gap-1.5 text-[#111827]">
                         <span
                           className={`w-1.5 h-1.5 rounded-full ${
-                            ticket.status === 'Pending'
+                            ticket.status === 'Pending' || ticket.status === 'Open'
                               ? 'bg-[#d97706]'
                               : ticket.status === 'In Progress'
                               ? 'bg-[#111827]'
@@ -278,34 +282,32 @@ const Maintenance = () => {
                         {ticket.status}
                       </span>
                     </td>
-                    <td className="px-5 py-3.5 text-[#4b5565]">{ticket.assignedTo}</td>
-                    <td className="px-5 py-3.5 font-mono text-[12px] text-[#6b7487] tabular-nums">
+                    <td className="px-4 py-3.5 text-[#4b5565]">{ticket.assignedTo}</td>
+                    <td className="px-4 py-3.5 font-mono text-[12px] text-[#6b7487] tabular-nums whitespace-nowrap">
                       {ticket.date}
                     </td>
-                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end gap-2">
-                        {isAdmin && (
-                          <>
-                            {ticket.status !== 'Completed' && (
-                              <button
-                                type="button"
-                                onClick={() => handleUpdateStatus(ticket.id, 'Completed')}
-                                className="h-7 px-2.5 bg-[#16a34a] hover:bg-[#15803d] text-white text-[12px] font-medium rounded-[6px] transition-colors duration-150 cursor-pointer"
-                              >
-                                Mark repaired
-                              </button>
-                            )}
+                    {isAdmin && (
+                      <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-2">
+                          {ticket.status !== 'Completed' && ticket.status !== 'Resolved' && (
                             <button
                               type="button"
-                              onClick={() => handleDeleteTicket(ticket.id)}
-                              className="h-7 px-2.5 text-[#dc2626] hover:bg-[#dc2626]/[0.08] text-[12px] font-medium rounded-[6px] transition-colors duration-150 cursor-pointer"
+                              onClick={() => handleUpdateStatus(ticket.id, 'Completed')}
+                              className="h-7 px-2.5 bg-[#16a34a] hover:bg-[#15803d] text-white text-[12px] font-medium rounded-[6px] transition-colors duration-150 cursor-pointer"
                             >
-                              Delete
+                              Mark repaired
                             </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteTicket(ticket.id)}
+                            className="h-7 px-2.5 text-[#dc2626] hover:bg-[#dc2626]/[0.08] text-[12px] font-medium rounded-[6px] transition-colors duration-150 cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
@@ -357,7 +359,7 @@ const Maintenance = () => {
 
                   {isAdmin && (
                     <div className="flex gap-2 pt-2 border-t border-[#111827]/[0.06]">
-                      {ticket.status !== 'Completed' && (
+                      {ticket.status !== 'Completed' && ticket.status !== 'Resolved' && (
                         <button
                           type="button"
                           onClick={() => handleUpdateStatus(ticket.id, 'Completed')}

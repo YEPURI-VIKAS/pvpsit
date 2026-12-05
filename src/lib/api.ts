@@ -29,7 +29,11 @@ async function fetchWithAuth(endpoint: string, options: RequestInit = {}) {
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.message || `API error: ${response.status} ${response.statusText}`);
+    const err = new Error(errorData.message || `API error: ${response.status} ${response.statusText}`) as Error & {
+      status?: number;
+    };
+    err.status = response.status;
+    throw err;
   }
 
   // Handle empty responses (like 204 No Content)
