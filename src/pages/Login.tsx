@@ -1,24 +1,23 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { DoorOpen, Mail, Lock, AlertCircle } from 'lucide-react';
-import { useEffect } from 'react';
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
+
   const navigate = useNavigate();
   const location = useLocation();
   const { login } = useAuth();
-  const from = location.state?.from?.pathname || "/";
+  const from = location.state?.from?.pathname || '/';
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     if (params.get('error') === 'account_deleted') {
-      setError('Access Denied: Your account has been deleted or deactivated by an administrator.');
+      setError('Access denied: your account has been deactivated by an administrator.');
     }
   }, [location.search]);
 
@@ -31,145 +30,152 @@ const Login = () => {
       await login(email, password);
       navigate(from, { replace: true });
     } catch (err: any) {
-      setError(err.message || 'Login failed. Please verify your credentials.');
+      setError(err.message || 'Sign-in failed. Verify your email and password.');
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#F3F4F6] flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
-      {/* Background decorations */}
-      <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-blue-400/20 blur-[100px] pointer-events-none"></div>
-      <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] rounded-full bg-indigo-400/20 blur-[100px] pointer-events-none"></div>
+    <div className="min-h-screen w-full bg-[#f5f7fa] flex flex-col justify-between">
+      <header className="w-full bg-white border-b border-[#111827]/[0.08]">
+        <div className="max-w-[1360px] w-full mx-auto px-6 lg:px-12 h-16 flex items-center justify-between gap-4">
+          <Link to="/" className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 rounded-[8px] bg-[#f5f7fa] border border-[#111827]/[0.08] flex items-center justify-center p-1 overflow-hidden shrink-0">
+              <img
+                src="/college-logo.png"
+                alt="PVPSIT Logo"
+                className="w-full h-full object-contain"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                  if (e.currentTarget.nextElementSibling) {
+                    (e.currentTarget.nextElementSibling as HTMLElement).style.display = 'block';
+                  }
+                }}
+              />
+              <DoorOpen size={18} strokeWidth={1.5} className="text-[#111827]" style={{ display: 'none' }} />
+            </div>
+            <div className="min-w-0">
+              <span className="text-[16px] font-semibold text-[#111827] leading-none block truncate">
+                PVPSIT
+              </span>
+              <span className="text-[12px] text-[#6b7487] leading-4 block truncate">
+                Facility Manager
+              </span>
+            </div>
+          </Link>
 
-      <div className="sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        <div className="flex justify-center">
-          <div className="bg-white p-2 rounded-2xl shadow-xl border border-white/20 flex items-center justify-center w-20 h-20 overflow-hidden">
-            <img 
-              src="/college-logo.png" 
-              alt="PVPSIT Logo" 
-              className="w-full h-full object-contain" 
-              onError={(e) => { 
-                e.currentTarget.style.display = 'none'; 
-                if (e.currentTarget.nextElementSibling) {
-                  (e.currentTarget.nextElementSibling as HTMLElement).style.display = 'block'; 
-                }
-              }} 
-            />
-            <DoorOpen size={40} className="text-[#1E3A8A]" style={{ display: 'none' }} />
-          </div>
+          <Link
+            to="/signup"
+            className="h-9 px-4 rounded-full border border-[#111827]/[0.12] bg-white hover:bg-[#f5f7fa] text-[#111827] text-[13px] font-medium inline-flex items-center justify-center transition-colors duration-150"
+          >
+            Sign up
+          </Link>
         </div>
-        <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900 font-heading tracking-tight">
-          Welcome to PVPSIT
-        </h2>
-        <p className="mt-2 text-center text-sm text-gray-600">
-          Sign in to access the facility management portal
-        </p>
-      </div>
+      </header>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md relative z-10">
-        <div className="glass-card sm:rounded-2xl sm:px-10 px-4 py-8">
-          <form className="space-y-6" onSubmit={handleLogin}>
+      <main className="flex-1 flex items-center justify-center px-4 py-12">
+        <div className="surface-card rounded-[16px] p-6 sm:p-8 max-w-md w-full animate-page-enter">
+          <div className="mb-6">
+            <h1 className="text-[24px] leading-8 font-medium text-[#111827]">Sign in</h1>
+            <p className="text-[14px] text-[#4b5565] mt-1">
+              Use your PVPSIT institutional email
+            </p>
+          </div>
+
+          <form className="space-y-4" onSubmit={handleLogin}>
             {error && (
-              <div className="bg-red-50 border-l-4 border-red-500 p-4 rounded-md flex items-start">
-                <AlertCircle className="text-red-500 mr-3 shrink-0" size={20} />
-                <p className="text-sm text-red-700">{error}</p>
+              <div className="bg-[#dc2626]/[0.06] border border-[#dc2626]/20 px-3.5 py-3 rounded-[8px] flex items-start gap-2.5">
+                <AlertCircle className="text-[#dc2626] shrink-0 mt-0.5" size={16} strokeWidth={1.5} />
+                <p className="text-[13px] text-[#dc2626] leading-5">{error}</p>
               </div>
             )}
-            
+
             <div>
-              <label className="block text-sm font-medium text-gray-700">Email address</label>
-              <div className="mt-1 relative">
+              <label htmlFor="login-email" className="block text-[13px] font-medium text-[#111827] mb-1.5">
+                Email address
+              </label>
+              <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail className="h-5 w-5 text-gray-400" />
+                  <Mail size={16} strokeWidth={1.5} className="text-[#6b7487]" />
                 </div>
                 <input
+                  id="login-email"
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="appearance-none block w-full pl-10 px-3 py-2.5 border border-gray-300 rounded-xl shadow-sm placeholder-gray-400 focus:outline-none focus:ring-[#1E3A8A] focus:border-[#1E3A8A] sm:text-sm transition-colors"
-                  placeholder="admin@pvpsit.edu.in"
+                  className="block w-full h-10 pl-9 pr-3 bg-white border border-[#111827]/[0.14] rounded-[8px] text-[14px] text-[#111827] placeholder-[#6b7487] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15 transition-[border-color,box-shadow] duration-150"
+                  placeholder="name@pvpsit.edu.in"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700">Password</label>
-              <div className="mt-1 relative">
+              <label htmlFor="login-password" className="block text-[13px] font-medium text-[#111827] mb-1.5">
+                Password
+              </label>
+              <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock className="h-5 w-5 text-gray-400" />
+                  <Lock size={16} strokeWidth={1.5} className="text-[#6b7487]" />
                 </div>
                 <input
+                  id="login-password"
                   type="password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="appearance-none block w-full pl-10 px-3 py-2.5 border border-gray-300 rounded-xl shadow-sm placeholder-gray-400 focus:outline-none focus:ring-[#1E3A8A] focus:border-[#1E3A8A] sm:text-sm transition-colors"
-                  placeholder="••••••••"
+                  className="block w-full h-10 pl-9 pr-3 bg-white border border-[#111827]/[0.14] rounded-[8px] text-[14px] text-[#111827] placeholder-[#6b7487] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15 transition-[border-color,box-shadow] duration-150"
+                  placeholder="Enter password"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-between">
-              <div className="flex items-center">
+            <div className="flex items-center justify-between pt-1">
+              <label htmlFor="remember-me" className="flex items-center gap-2 text-[13px] text-[#4b5565] cursor-pointer">
                 <input
                   id="remember-me"
                   name="remember-me"
                   type="checkbox"
-                  className="h-4 w-4 text-[#1E3A8A] focus:ring-[#1E3A8A] border-gray-300 rounded"
+                  className="h-4 w-4 text-[#111827] focus:ring-[#111827] border-[#111827]/20 rounded-[4px]"
                 />
-                <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-900">
-                  Remember me
-                </label>
-              </div>
-
-              <div className="text-sm">
-                <a href="#" className="font-medium text-[#1E3A8A] hover:text-[#1E40AF] transition-colors">
-                  Forgot password?
-                </a>
-              </div>
+                Remember this device
+              </label>
             </div>
 
-            <div>
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full flex justify-center py-2.5 px-4 border border-transparent rounded-xl shadow-md text-sm font-medium text-white bg-[#1E3A8A] hover:bg-[#1E40AF] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#1E3A8A] transition-all disabled:opacity-70 disabled:cursor-not-allowed"
-              >
-                {loading ? (
-                  <span className="flex items-center">
-                    <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2"></div>
-                    Signing in...
-                  </span>
-                ) : (
-                  'Sign in'
-                )}
-              </button>
-            </div>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full h-10 px-4 rounded-[8px] bg-[#111827] hover:bg-[#27272a] active:scale-[0.98] text-white text-[14px] font-medium flex items-center justify-center transition-[background-color,transform] duration-150 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111827]"
+            >
+              {loading ? (
+                <span className="flex items-center gap-2">
+                  <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                  Signing in
+                </span>
+              ) : (
+                'Sign in'
+              )}
+            </button>
           </form>
 
-          <div className="mt-6">
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center">
-                <div className="w-full border-t border-gray-300" />
-              </div>
-              <div className="relative flex justify-center text-sm">
-                <span className="px-2 bg-white/80 text-gray-500 rounded-md backdrop-blur-sm">Don't have an account?</span>
-              </div>
-            </div>
-
-            <div className="mt-6 text-center">
-              <Link 
-                to="/signup" 
-                className="font-medium text-[#1E3A8A] hover:text-[#1E40AF] transition-colors"
-              >
-                Create a new account
-              </Link>
-            </div>
+          <div className="mt-6 pt-5 border-t border-[#111827]/[0.08] flex items-center justify-between text-[13px]">
+            <span className="text-[#6b7487]">New to the portal?</span>
+            <Link
+              to="/signup"
+              className="font-medium text-[#111827] hover:underline transition-colors duration-150"
+            >
+              Create an account
+            </Link>
           </div>
         </div>
-      </div>
+      </main>
+
+      <footer className="w-full border-t border-[#111827]/[0.08] bg-white">
+        <div className="max-w-[1360px] w-full mx-auto px-6 lg:px-12 py-4 text-[12px] text-[#6b7487] flex flex-wrap items-center justify-between gap-2">
+          <span>Prasad V. Potluri Siddhartha Institute of Technology</span>
+          <span className="font-mono tabular-nums">Vijayawada</span>
+        </div>
+      </footer>
     </div>
   );
 };

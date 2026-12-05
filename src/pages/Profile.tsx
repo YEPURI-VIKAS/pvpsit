@@ -1,5 +1,21 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { User, Mail, Shield, Lock, Eye, EyeOff, Clock, Check, AlertCircle, Edit3, Save, Camera, Trash2, KeyRound, History } from 'lucide-react';
+﻿import { useState, useEffect, useCallback, useRef } from 'react';
+import {
+  User,
+  Mail,
+  Shield,
+  Lock,
+  Eye,
+  EyeOff,
+  Clock,
+  Check,
+  AlertCircle,
+  Edit3,
+  Save,
+  Camera,
+  Trash2,
+  KeyRound,
+  History,
+} from 'lucide-react';
 import { api, uploadImage } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 
@@ -16,14 +32,12 @@ const Profile = () => {
   const { user, updateUser } = useAuth();
   const [activeTab, setActiveTab] = useState<ProfileTab>('account');
 
-  // Profile editing
   const [isEditingName, setIsEditingName] = useState(false);
   const [fullName, setFullName] = useState(user?.user_metadata?.full_name || '');
   const [savingProfile, setSavingProfile] = useState(false);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Password change
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -32,16 +46,18 @@ const Profile = () => {
   const [showConfirmPw, setShowConfirmPw] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
-  // Login history
   const [loginHistory, setLoginHistory] = useState<LoginEntry[]>([]);
   const [historyLoading, setHistoryLoading] = useState(true);
 
-  // Toast
-  const [toast, setToast] = useState<{ show: boolean; message: string; type: 'success' | 'error' }>({ show: false, message: '', type: 'success' });
+  const [toast, setToast] = useState<{ show: boolean; message: string; type: 'success' | 'error' }>({
+    show: false,
+    message: '',
+    type: 'success',
+  });
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToast({ show: true, message, type });
-    setTimeout(() => setToast(prev => ({ ...prev, show: false })), 3500);
+    setTimeout(() => setToast((prev) => ({ ...prev, show: false })), 3500);
   };
 
   const fetchLoginHistory = useCallback(async () => {
@@ -61,7 +77,6 @@ const Profile = () => {
     fetchLoginHistory();
   }, [fetchLoginHistory]);
 
-  // Profile name update
   const handleSaveProfile = async () => {
     if (!fullName.trim()) {
       showToast('Name cannot be empty', 'error');
@@ -69,9 +84,9 @@ const Profile = () => {
     }
     setSavingProfile(true);
     try {
-      const res = await api.put<any>('/auth/profile', { 
+      const res = await api.put<any>('/auth/profile', {
         fullName: fullName.trim(),
-        avatarUrl: user?.user_metadata?.avatar_url || ''
+        avatarUrl: user?.user_metadata?.avatar_url || '',
       });
 
       if (user) {
@@ -89,7 +104,7 @@ const Profile = () => {
       }
 
       setIsEditingName(false);
-      showToast('Profile updated successfully');
+      showToast('Profile updated');
     } catch (err: any) {
       showToast(err.message || 'Failed to update profile', 'error');
     } finally {
@@ -97,7 +112,6 @@ const Profile = () => {
     }
   };
 
-  // Avatar upload
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -105,10 +119,10 @@ const Profile = () => {
     setIsUploadingAvatar(true);
     try {
       const publicUrl = await uploadImage(file, 'facility-photos');
-      
-      await api.put<any>('/auth/profile', { 
+
+      await api.put<any>('/auth/profile', {
         fullName: user?.user_metadata?.full_name || 'User',
-        avatarUrl: publicUrl
+        avatarUrl: publicUrl,
       });
 
       if (user) {
@@ -120,23 +134,23 @@ const Profile = () => {
           },
         });
       }
-      
-      showToast('Profile picture updated successfully!');
+
+      showToast('Profile photo updated');
       if (fileInputRef.current) fileInputRef.current.value = '';
     } catch (err: any) {
-      showToast(err.message || 'Failed to upload profile picture', 'error');
+      showToast(err.message || 'Failed to upload profile photo', 'error');
     } finally {
       setIsUploadingAvatar(false);
     }
   };
 
   const handleRemoveAvatar = async () => {
-    if (!window.confirm("Are you sure you want to remove your profile picture?")) return;
+    if (!window.confirm('Remove your profile picture?')) return;
     setIsUploadingAvatar(true);
     try {
-      await api.put<any>('/auth/profile', { 
+      await api.put<any>('/auth/profile', {
         fullName: user?.user_metadata?.full_name || 'User',
-        avatarUrl: ''
+        avatarUrl: '',
       });
 
       if (user) {
@@ -148,15 +162,14 @@ const Profile = () => {
           },
         });
       }
-      showToast('Profile picture removed.');
+      showToast('Profile photo removed');
     } catch (err: any) {
-      showToast(err.message || 'Failed to remove picture', 'error');
+      showToast(err.message || 'Failed to remove photo', 'error');
     } finally {
       setIsUploadingAvatar(false);
     }
   };
 
-  // Password change
   const handleChangePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (newPassword.length < 6) {
@@ -173,7 +186,7 @@ const Profile = () => {
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
-      showToast('Password changed successfully');
+      showToast('Password updated');
     } catch (err: any) {
       showToast(err.message || 'Failed to change password', 'error');
     } finally {
@@ -181,7 +194,6 @@ const Profile = () => {
     }
   };
 
-  // Password strength
   const getPasswordStrength = (pw: string): { label: string; color: string; width: string } => {
     if (!pw) return { label: '', color: '', width: '0%' };
     let score = 0;
@@ -191,189 +203,193 @@ const Profile = () => {
     if (/[0-9]/.test(pw)) score++;
     if (/[^A-Za-z0-9]/.test(pw)) score++;
 
-    if (score <= 1) return { label: 'Weak', color: 'bg-red-500', width: '20%' };
-    if (score === 2) return { label: 'Fair', color: 'bg-orange-500', width: '40%' };
-    if (score === 3) return { label: 'Good', color: 'bg-yellow-500', width: '60%' };
-    if (score === 4) return { label: 'Strong', color: 'bg-emerald-500', width: '80%' };
-    return { label: 'Very Strong', color: 'bg-green-600', width: '100%' };
+    if (score <= 1) return { label: 'Weak', color: 'bg-[#dc2626]', width: '20%' };
+    if (score === 2) return { label: 'Fair', color: 'bg-[#d97706]', width: '40%' };
+    if (score === 3) return { label: 'Good', color: 'bg-[#111827]', width: '60%' };
+    if (score === 4) return { label: 'Strong', color: 'bg-[#16a34a]', width: '80%' };
+    return { label: 'Very strong', color: 'bg-[#16a34a]', width: '100%' };
   };
 
   const passwordStrength = getPasswordStrength(newPassword);
   const initials = user?.user_metadata?.full_name
-    ? user.user_metadata.full_name.split(' ').map((n: string) => n[0]).join('').toUpperCase().slice(0, 2)
+    ? user.user_metadata.full_name
+        .split(' ')
+        .map((n: string) => n[0])
+        .join('')
+        .toUpperCase()
+        .slice(0, 2)
     : '?';
 
   return (
     <div className="space-y-6 max-w-6xl mx-auto">
-      {/* Toast Notification */}
       {toast.show && (
-        <div className={`fixed top-24 right-8 z-50 px-5 py-3 rounded-2xl shadow-xl flex items-center animate-in slide-in-from-top-4 fade-in duration-300 ${
-          toast.type === 'success' ? 'bg-green-500 text-white' : 'bg-red-500 text-white'
-        }`}>
-          <div className="w-2 h-2 bg-white rounded-full mr-3 animate-ping"></div>
-          <span className="font-semibold text-sm">{toast.message}</span>
+        <div className="fixed top-16 right-6 z-50 surface-floating px-4 py-3 rounded-[10px] flex items-center gap-2.5 animate-menu-enter">
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              toast.type === 'success' ? 'bg-[#16a34a]' : 'bg-[#dc2626]'
+            }`}
+          />
+          <span className="text-[13px] font-medium text-[#111827]">{toast.message}</span>
         </div>
       )}
 
-      {/* Header */}
       <div>
-        <h1 className="text-3xl font-extrabold text-gray-900 tracking-tight">Profile & Settings</h1>
-        <p className="text-gray-500 mt-1 font-medium">Manage your personal information, security, and sign-in activity.</p>
+        <h1 className="text-[28px] leading-[1.15] font-medium text-[#111827]">Profile</h1>
+        <p className="text-[14px] text-[#4b5565] mt-1">Account details, password, and sign-in history</p>
       </div>
 
-      {/* Two-column layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        {/* Left Column — Profile Card (2 cols) */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            {/* Gradient banner */}
-            <div className="h-28 bg-gradient-to-br from-[#1E3A8A] to-indigo-500 relative">
-              <div className="absolute -bottom-12 left-1/2 -translate-x-1/2">
-                <div 
-                  className="group relative w-24 h-24 rounded-full flex items-center justify-center text-white text-2xl font-extrabold shadow-lg border-4 border-white overflow-hidden bg-gradient-to-br from-[#1E3A8A] to-indigo-400 cursor-pointer"
-                  onClick={() => fileInputRef.current?.click()}
-                  title="Click to change profile picture"
-                >
-                  {user?.user_metadata?.avatar_url ? (
-                    <img 
-                      src={user.user_metadata.avatar_url} 
-                      alt="Profile" 
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <span>{initials}</span>
-                  )}
-                  
-                  {/* Upload overlay */}
-                  <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                    {isUploadingAvatar ? (
-                      <div className="w-6 h-6 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                    ) : (
-                      <Camera size={22} className="text-white drop-shadow-md" />
-                    )}
-                  </div>
-                </div>
-                <input 
-                  type="file" 
-                  ref={fileInputRef} 
-                  onChange={handleAvatarUpload} 
-                  accept="image/*" 
-                  className="hidden" 
-                />
-              </div>
-            </div>
+      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
+        <div className="lg:col-span-2">
+          <div className="surface-card rounded-[14px] overflow-hidden">
+            <div className="p-6 flex flex-col items-center text-center border-b border-[#111827]/[0.08]">
+              <div
+                className="group relative w-20 h-20 rounded-[14px] flex items-center justify-center text-[#111827] text-[20px] font-medium border border-[#111827]/[0.12] bg-[#eceff4] overflow-hidden cursor-pointer"
+                onClick={() => fileInputRef.current?.click()}
+                title="Change profile photo"
+              >
+                {user?.user_metadata?.avatar_url ? (
+                  <img
+                    src={user.user_metadata.avatar_url}
+                    alt="Profile"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span>{initials}</span>
+                )}
 
-            <div className="pt-16 pb-6 px-6 text-center">
-              {/* Profile Photo Buttons */}
-              <div className="flex items-center justify-center gap-2 mb-3">
+                <div className="absolute inset-0 bg-[#111827]/45 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center justify-center">
+                  {isUploadingAvatar ? (
+                    <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  ) : (
+                    <Camera size={18} strokeWidth={1.5} className="text-white" />
+                  )}
+                </div>
+              </div>
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleAvatarUpload}
+                accept="image/*"
+                className="hidden"
+              />
+
+              <div className="flex items-center justify-center gap-2 mt-3">
                 <button
+                  type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={isUploadingAvatar}
-                  className="inline-flex items-center gap-1.5 px-3 py-1 bg-blue-50 text-[#1E3A8A] hover:bg-blue-100 rounded-lg text-xs font-semibold transition-all"
+                  className="h-7 px-2.5 bg-[#eceff4] hover:bg-[#e2e6ee] text-[#111827] rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
                 >
-                  <Camera size={13} />
-                  {user?.user_metadata?.avatar_url ? 'Change Photo' : 'Upload Photo'}
+                  <Camera size={13} strokeWidth={1.5} className="text-[#4b5565]" />
+                  {user?.user_metadata?.avatar_url ? 'Change photo' : 'Upload photo'}
                 </button>
                 {user?.user_metadata?.avatar_url && (
                   <button
+                    type="button"
                     onClick={handleRemoveAvatar}
                     disabled={isUploadingAvatar}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 text-red-600 hover:bg-red-50 rounded-lg text-xs font-semibold transition-all"
-                    title="Remove Photo"
+                    className="h-7 px-2.5 text-[#dc2626] hover:bg-[#dc2626]/[0.08] rounded-[6px] text-[12px] font-medium inline-flex items-center gap-1 transition-colors duration-150 cursor-pointer"
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={13} strokeWidth={1.5} />
                     Remove
                   </button>
                 )}
               </div>
 
-              {/* Name */}
-              {isEditingName ? (
-                <div className="flex items-center justify-center gap-2 mb-2">
-                  <input
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    className="text-center text-lg font-bold text-gray-900 border border-gray-200 rounded-xl px-3 py-1.5 outline-none focus:border-[#1E3A8A] focus:ring-2 focus:ring-[#1E3A8A]/10"
-                    autoFocus
-                  />
-                  <button
-                    onClick={handleSaveProfile}
-                    disabled={savingProfile}
-                    className="p-2 bg-[#1E3A8A] text-white rounded-xl hover:bg-[#1E3A8A]/90 transition-all disabled:opacity-50"
-                  >
-                    {savingProfile ? <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" /> : <Save size={16} />}
-                  </button>
-                </div>
-              ) : (
-                <div className="flex items-center justify-center gap-2 mb-2">
-                  <h2 className="text-xl font-bold text-gray-900">{user?.user_metadata?.full_name || 'User'}</h2>
-                  <button
-                    onClick={() => {
-                      setFullName(user?.user_metadata?.full_name || '');
-                      setIsEditingName(true);
-                    }}
-                    className="p-1.5 text-gray-400 hover:text-[#1E3A8A] hover:bg-blue-50 rounded-lg transition-all"
-                    title="Edit Name"
-                  >
-                    <Edit3 size={14} />
-                  </button>
-                </div>
-              )}
-
-              {/* Email */}
-              <div className="flex items-center justify-center gap-1.5 text-sm text-gray-500 mb-3">
-                <Mail size={14} />
-                <span>{user?.email}</span>
-              </div>
-
-              {/* Role Badge */}
-              <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border bg-blue-50 text-[#1E3A8A] border-blue-200">
-                <Shield size={12} />
-                {user?.user_metadata?.role || 'Unknown'}
+              <div className="mt-4">
+                {isEditingName ? (
+                  <div className="flex items-center justify-center gap-2">
+                    <input
+                      type="text"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      className="text-center h-9 px-3 text-[15px] font-medium text-[#111827] border border-[#111827]/[0.14] rounded-[8px] outline-none focus:border-[#111827]"
+                      autoFocus
+                    />
+                    <button
+                      type="button"
+                      onClick={handleSaveProfile}
+                      disabled={savingProfile}
+                      className="w-9 h-9 bg-[#111827] text-white rounded-[8px] hover:bg-[#27272a] flex items-center justify-center disabled:opacity-50 cursor-pointer"
+                    >
+                      {savingProfile ? (
+                        <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      ) : (
+                        <Save size={15} strokeWidth={1.5} />
+                      )}
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-center gap-1.5">
+                    <h2 className="text-[18px] font-medium text-[#111827]">
+                      {user?.user_metadata?.full_name || 'User'}
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setFullName(user?.user_metadata?.full_name || '');
+                        setIsEditingName(true);
+                      }}
+                      className="w-7 h-7 flex items-center justify-center text-[#6b7487] hover:text-[#111827] hover:bg-[#eceff4] rounded-[6px] transition-colors duration-150 cursor-pointer"
+                      title="Edit name"
+                    >
+                      <Edit3 size={14} strokeWidth={1.5} />
+                    </button>
+                  </div>
+                )}
+                <p className="text-[13px] text-[#6b7487] mt-1">{user?.email}</p>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 mt-2.5 rounded-[6px] text-[12px] font-medium bg-[#eceff4] text-[#111827]">
+                  <Shield size={12} strokeWidth={1.5} className="text-[#111827]" />
+                  {user?.user_metadata?.role || 'Unknown'}
+                </span>
               </div>
             </div>
 
-            {/* Info rows */}
-            <div className="border-t border-gray-100 px-6 py-4 space-y-3">
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-400 font-medium flex items-center gap-1.5"><User size={14} /> Full Name</span>
-                <span className="text-gray-700 font-semibold">{user?.user_metadata?.full_name || '-'}</span>
+            <div className="px-6 py-4 divide-y divide-[#111827]/[0.06] text-[13px]">
+              <div className="py-2.5 flex items-center justify-between">
+                <span className="text-[#6b7487] flex items-center gap-2">
+                  <User size={14} strokeWidth={1.5} /> Full name
+                </span>
+                <span className="text-[#111827] font-medium">{user?.user_metadata?.full_name || '-'}</span>
               </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-400 font-medium flex items-center gap-1.5"><Mail size={14} /> Email</span>
-                <span className="text-gray-700 font-semibold">{user?.email || '-'}</span>
+              <div className="py-2.5 flex items-center justify-between">
+                <span className="text-[#6b7487] flex items-center gap-2">
+                  <Mail size={14} strokeWidth={1.5} /> Email
+                </span>
+                <span className="text-[#111827] font-medium">{user?.email || '-'}</span>
               </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-400 font-medium flex items-center gap-1.5"><Shield size={14} /> Role</span>
-                <span className="text-gray-700 font-semibold">{user?.user_metadata?.role || '-'}</span>
+              <div className="py-2.5 flex items-center justify-between">
+                <span className="text-[#6b7487] flex items-center gap-2">
+                  <Shield size={14} strokeWidth={1.5} /> Role
+                </span>
+                <span className="text-[#111827] font-medium">{user?.user_metadata?.role || '-'}</span>
               </div>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-400 font-medium flex items-center gap-1.5"><Clock size={14} /> User ID</span>
-                <span className="text-gray-500 font-mono text-xs">{user?.id || '-'}</span>
+              <div className="py-2.5 flex items-center justify-between">
+                <span className="text-[#6b7487] flex items-center gap-2">
+                  <Clock size={14} strokeWidth={1.5} /> User ID
+                </span>
+                <span className="text-[#4b5565] font-mono text-[12px] tabular-nums">{user?.id || '-'}</span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Right Column — Tabbed Settings with Anchor Buttons (3 cols) */}
-        <div className="lg:col-span-3 space-y-6">
-          {/* Navigation Anchor Buttons / Tabs */}
-          <div className="bg-white rounded-2xl p-2 shadow-sm border border-gray-100 flex gap-2">
+        <div className="lg:col-span-3 space-y-4">
+          <div className="surface-card rounded-[12px] p-1.5 flex gap-1">
             <a
               href="#account"
               onClick={(e) => {
                 e.preventDefault();
                 setActiveTab('account');
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs md:text-sm font-bold transition-all ${
+              className={`flex-1 h-9 px-3 rounded-[8px] flex items-center justify-center gap-2 text-[13px] font-medium transition-colors duration-150 ${
                 activeTab === 'account'
-                  ? 'bg-[#1E3A8A] text-white shadow-md shadow-blue-900/10'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                  ? 'bg-[#111827] text-white'
+                  : 'text-[#4b5565] hover:text-[#111827] hover:bg-[#f5f7fa]'
               }`}
             >
-              <User size={16} />
-              <span>Account Info</span>
+              <User size={15} strokeWidth={1.5} />
+              <span>Account</span>
             </a>
 
             <a
@@ -382,14 +398,14 @@ const Profile = () => {
                 e.preventDefault();
                 setActiveTab('password');
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs md:text-sm font-bold transition-all ${
+              className={`flex-1 h-9 px-3 rounded-[8px] flex items-center justify-center gap-2 text-[13px] font-medium transition-colors duration-150 ${
                 activeTab === 'password'
-                  ? 'bg-[#1E3A8A] text-white shadow-md shadow-blue-900/10'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                  ? 'bg-[#111827] text-white'
+                  : 'text-[#4b5565] hover:text-[#111827] hover:bg-[#f5f7fa]'
               }`}
             >
-              <KeyRound size={16} />
-              <span>Change Password</span>
+              <KeyRound size={15} strokeWidth={1.5} />
+              <span>Password</span>
             </a>
 
             <a
@@ -398,73 +414,70 @@ const Profile = () => {
                 e.preventDefault();
                 setActiveTab('history');
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs md:text-sm font-bold transition-all ${
+              className={`flex-1 h-9 px-3 rounded-[8px] flex items-center justify-center gap-2 text-[13px] font-medium transition-colors duration-150 ${
                 activeTab === 'history'
-                  ? 'bg-[#1E3A8A] text-white shadow-md shadow-blue-900/10'
-                  : 'text-gray-600 hover:text-gray-900 hover:bg-gray-50'
+                  ? 'bg-[#111827] text-white'
+                  : 'text-[#4b5565] hover:text-[#111827] hover:bg-[#f5f7fa]'
               }`}
             >
-              <History size={16} />
-              <span>Login History</span>
+              <History size={15} strokeWidth={1.5} />
+              <span>Sign-in history</span>
             </a>
           </div>
 
-          {/* Tab 1: Account Information Details */}
           {activeTab === 'account' && (
-            <div id="account" className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 animate-in fade-in duration-200">
-              <h3 className="text-lg font-bold text-gray-900 mb-1 flex items-center gap-2">
-                <User size={18} className="text-[#1E3A8A]" />
-                Account Details & Preferences
-              </h3>
-              <p className="text-xs text-gray-500 mb-5">View and update your display information.</p>
+            <div id="account" className="surface-card rounded-[14px] p-6">
+              <h3 className="text-[16px] font-medium text-[#111827]">Account details</h3>
+              <p className="text-[13px] text-[#6b7487] mt-0.5 mb-5">Update your display name</p>
 
               <div className="space-y-4">
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Full Name</label>
+                  <label className="block text-[13px] font-medium text-[#111827] mb-1.5">Full name</label>
                   <input
                     type="text"
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
-                    className="w-full border border-gray-200 rounded-xl py-2.5 px-4 text-sm outline-none focus:border-[#1E3A8A] focus:ring-2 focus:ring-[#1E3A8A]/10 transition-all font-medium"
+                    className="w-full h-10 border border-[#111827]/[0.14] rounded-[8px] px-3 text-[14px] text-[#111827] outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Email Address</label>
+                  <label className="block text-[13px] font-medium text-[#111827] mb-1.5">Email address</label>
                   <input
                     type="email"
                     value={user?.email || ''}
                     disabled
-                    className="w-full border border-gray-200 rounded-xl py-2.5 px-4 text-sm bg-gray-50 text-gray-500 cursor-not-allowed font-medium"
+                    className="w-full h-10 border border-[#111827]/[0.08] rounded-[8px] px-3 text-[14px] bg-[#f5f7fa] text-[#6b7487] cursor-not-allowed"
                   />
-                  <p className="text-[11px] text-gray-400 mt-1">Email address is managed by institutional PVPSIT directory.</p>
+                  <p className="text-[12px] text-[#6b7487] mt-1">Managed by PVPSIT directory</p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Assigned Role</label>
+                  <label className="block text-[13px] font-medium text-[#111827] mb-1.5">Assigned role</label>
                   <input
                     type="text"
                     value={user?.user_metadata?.role || ''}
                     disabled
-                    className="w-full border border-gray-200 rounded-xl py-2.5 px-4 text-sm bg-gray-50 text-gray-500 cursor-not-allowed font-medium"
+                    className="w-full h-10 border border-[#111827]/[0.08] rounded-[8px] px-3 text-[14px] bg-[#f5f7fa] text-[#6b7487] cursor-not-allowed"
                   />
                 </div>
 
                 <div className="pt-2">
                   <button
+                    type="button"
                     onClick={handleSaveProfile}
                     disabled={savingProfile}
-                    className="w-full bg-[#1E3A8A] text-white py-2.5 rounded-xl text-sm font-bold hover:bg-[#1E40AF] transition-all disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm"
+                    className="h-9 px-4 bg-[#111827] hover:bg-[#27272a] active:scale-[0.98] text-white rounded-[8px] text-[13px] font-medium transition-[background-color,transform] duration-150 disabled:opacity-50 inline-flex items-center gap-2 cursor-pointer"
                   >
                     {savingProfile ? (
                       <>
                         <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                        Saving Changes...
+                        Saving
                       </>
                     ) : (
                       <>
-                        <Save size={16} />
-                        Save Profile Details
+                        <Save size={15} strokeWidth={1.5} />
+                        Save changes
                       </>
                     )}
                   </button>
@@ -473,41 +486,37 @@ const Profile = () => {
             </div>
           )}
 
-          {/* Tab 2: Change Password Card */}
           {activeTab === 'password' && (
-            <div id="change-password" className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 animate-in fade-in duration-200">
-              <h3 className="text-lg font-bold text-gray-900 mb-1 flex items-center gap-2">
-                <Lock size={18} className="text-[#1E3A8A]" />
-                Change Password
-              </h3>
-              <p className="text-xs text-gray-500 mb-5">Update your password to keep your account secure.</p>
+            <div id="change-password" className="surface-card rounded-[14px] p-6">
+              <h3 className="text-[16px] font-medium text-[#111827]">Change password</h3>
+              <p className="text-[13px] text-[#6b7487] mt-0.5 mb-5">Minimum 6 characters</p>
 
               <form onSubmit={handleChangePassword} className="space-y-4">
-                {/* Current password */}
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Current Password</label>
+                  <label className="block text-[13px] font-medium text-[#111827] mb-1.5">
+                    Current password
+                  </label>
                   <div className="relative">
                     <input
                       type={showCurrentPw ? 'text' : 'password'}
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       required
-                      className="w-full border border-gray-200 rounded-xl py-2.5 px-4 pr-10 text-sm outline-none focus:border-[#1E3A8A] focus:ring-2 focus:ring-[#1E3A8A]/10 transition-all"
-                      placeholder="Enter current password"
+                      className="w-full h-10 border border-[#111827]/[0.14] rounded-[8px] px-3 pr-10 text-[14px] outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15"
+                      placeholder="Current password"
                     />
                     <button
                       type="button"
                       onClick={() => setShowCurrentPw(!showCurrentPw)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6b7487] hover:text-[#111827] cursor-pointer"
                     >
-                      {showCurrentPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                      {showCurrentPw ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
                     </button>
                   </div>
                 </div>
 
-                {/* New password */}
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">New Password</label>
+                  <label className="block text-[13px] font-medium text-[#111827] mb-1.5">New password</label>
                   <div className="relative">
                     <input
                       type={showNewPw ? 'text' : 'password'}
@@ -515,41 +524,34 @@ const Profile = () => {
                       onChange={(e) => setNewPassword(e.target.value)}
                       required
                       minLength={6}
-                      className="w-full border border-gray-200 rounded-xl py-2.5 px-4 pr-10 text-sm outline-none focus:border-[#1E3A8A] focus:ring-2 focus:ring-[#1E3A8A]/10 transition-all"
-                      placeholder="Enter new password (min 6 chars)"
+                      className="w-full h-10 border border-[#111827]/[0.14] rounded-[8px] px-3 pr-10 text-[14px] outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15"
+                      placeholder="New password"
                     />
                     <button
                       type="button"
                       onClick={() => setShowNewPw(!showNewPw)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6b7487] hover:text-[#111827] cursor-pointer"
                     >
-                      {showNewPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                      {showNewPw ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
                     </button>
                   </div>
-                  {/* Password strength indicator */}
                   {newPassword && (
                     <div className="mt-2">
-                      <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                      <div className="h-1 bg-[#eceff4] rounded-full overflow-hidden">
                         <div
-                          className={`h-full rounded-full transition-all duration-300 ${passwordStrength.color}`}
+                          className={`h-full transition-[width,background-color] duration-200 ${passwordStrength.color}`}
                           style={{ width: passwordStrength.width }}
                         />
                       </div>
-                      <p className={`text-xs mt-1 font-medium ${
-                        passwordStrength.label === 'Weak' ? 'text-red-500' :
-                        passwordStrength.label === 'Fair' ? 'text-orange-500' :
-                        passwordStrength.label === 'Good' ? 'text-yellow-600' :
-                        'text-emerald-600'
-                      }`}>
-                        {passwordStrength.label}
-                      </p>
+                      <p className="text-[12px] text-[#4b5565] mt-1">{passwordStrength.label}</p>
                     </div>
                   )}
                 </div>
 
-                {/* Confirm password */}
                 <div>
-                  <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Confirm New Password</label>
+                  <label className="block text-[13px] font-medium text-[#111827] mb-1.5">
+                    Confirm new password
+                  </label>
                   <div className="relative">
                     <input
                       type={showConfirmPw ? 'text' : 'password'}
@@ -557,25 +559,25 @@ const Profile = () => {
                       onChange={(e) => setConfirmPassword(e.target.value)}
                       required
                       minLength={6}
-                      className="w-full border border-gray-200 rounded-xl py-2.5 px-4 pr-10 text-sm outline-none focus:border-[#1E3A8A] focus:ring-2 focus:ring-[#1E3A8A]/10 transition-all"
-                      placeholder="Confirm new password"
+                      className="w-full h-10 border border-[#111827]/[0.14] rounded-[8px] px-3 pr-10 text-[14px] outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15"
+                      placeholder="Confirm password"
                     />
                     <button
                       type="button"
                       onClick={() => setShowConfirmPw(!showConfirmPw)}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 text-[#6b7487] hover:text-[#111827] cursor-pointer"
                     >
-                      {showConfirmPw ? <EyeOff size={16} /> : <Eye size={16} />}
+                      {showConfirmPw ? <EyeOff size={16} strokeWidth={1.5} /> : <Eye size={16} strokeWidth={1.5} />}
                     </button>
                   </div>
                   {confirmPassword && newPassword !== confirmPassword && (
-                    <p className="text-xs text-red-500 mt-1 flex items-center gap-1">
-                      <AlertCircle size={12} /> Passwords do not match
+                    <p className="text-[12px] text-[#dc2626] mt-1 flex items-center gap-1">
+                      <AlertCircle size={13} strokeWidth={1.5} /> Passwords do not match
                     </p>
                   )}
                   {confirmPassword && newPassword === confirmPassword && newPassword.length >= 6 && (
-                    <p className="text-xs text-emerald-600 mt-1 flex items-center gap-1">
-                      <Check size={12} /> Passwords match
+                    <p className="text-[12px] text-[#16a34a] mt-1 flex items-center gap-1">
+                      <Check size={13} strokeWidth={1.5} /> Passwords match
                     </p>
                   )}
                 </div>
@@ -583,17 +585,17 @@ const Profile = () => {
                 <button
                   type="submit"
                   disabled={savingPassword || !currentPassword || !newPassword || newPassword !== confirmPassword}
-                  className="w-full bg-[#1E3A8A] text-white py-2.5 rounded-xl text-sm font-bold hover:bg-[#1E40AF] transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 shadow-sm"
+                  className="h-9 px-4 bg-[#111827] hover:bg-[#27272a] active:scale-[0.98] text-white rounded-[8px] text-[13px] font-medium transition-[background-color,transform] duration-150 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-2 cursor-pointer"
                 >
                   {savingPassword ? (
                     <>
                       <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-                      Updating Password...
+                      Updating
                     </>
                   ) : (
                     <>
-                      <KeyRound size={16} />
-                      Update Password
+                      <Lock size={15} strokeWidth={1.5} />
+                      Update password
                     </>
                   )}
                 </button>
@@ -601,59 +603,56 @@ const Profile = () => {
             </div>
           )}
 
-          {/* Tab 3: Login History Card */}
           {activeTab === 'history' && (
-            <div id="login-history" className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 animate-in fade-in duration-200">
-              <h3 className="text-lg font-bold text-gray-900 mb-1 flex items-center gap-2">
-                <History size={18} className="text-[#1E3A8A]" />
-                Recent Sign-in Activity
-              </h3>
-              <p className="text-xs text-gray-500 mb-5">Your complete session and device login history.</p>
+            <div id="login-history" className="surface-card rounded-[14px] p-6">
+              <h3 className="text-[16px] font-medium text-[#111827]">Sign-in activity</h3>
+              <p className="text-[13px] text-[#6b7487] mt-0.5 mb-5">Recent account sessions</p>
 
               {historyLoading ? (
                 <div className="flex justify-center py-8">
-                  <div className="w-8 h-8 border-4 border-gray-200 border-t-[#1E3A8A] rounded-full animate-spin"></div>
+                  <div className="w-6 h-6 border-2 border-[#111827] border-t-transparent rounded-full animate-spin" />
                 </div>
               ) : loginHistory.length === 0 ? (
-                <div className="text-center py-8">
-                  <div className="inline-flex bg-gray-50 p-3 rounded-full text-gray-400 mb-3">
-                    <Clock size={24} />
-                  </div>
-                  <p className="text-sm text-gray-500 font-medium">No login history records found.</p>
+                <div className="text-center py-8 text-[#6b7487]">
+                  <Clock size={20} strokeWidth={1.5} className="mx-auto mb-2" />
+                  <p className="text-[13px]">No sign-in records found</p>
                 </div>
               ) : (
-                <div className="space-y-1 max-h-96 overflow-y-auto pr-1">
+                <div className="divide-y divide-[#111827]/[0.06] max-h-96 overflow-y-auto">
                   {loginHistory.slice(0, 30).map((entry, idx) => (
-                    <div
-                      key={entry.id || idx}
-                      className="flex items-center gap-3 px-4 py-3 rounded-xl hover:bg-gray-50 transition-colors group"
-                    >
-                      {/* Timeline dot */}
-                      <div className="flex flex-col items-center">
-                        <div className={`w-2.5 h-2.5 rounded-full ${idx === 0 ? 'bg-[#1E3A8A]' : 'bg-gray-300'}`} />
-                        {idx < loginHistory.length - 1 && (
-                          <div className="w-0.5 h-6 bg-gray-200 mt-1" />
-                        )}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-800 flex items-center gap-2">
-                          <span className="font-semibold text-[#1E3A8A] text-xs">[{entry.action}]</span>
-                          {new Date(entry.timestamp).toLocaleString('en-US', {
-                            weekday: 'short',
-                            month: 'short',
-                            day: 'numeric',
-                            year: 'numeric',
-                            hour: '2-digit',
-                            minute: '2-digit',
-                            hour12: true,
-                          })}
-                        </p>
-                        {entry.ipAddress && (
-                          <p className="text-xs text-gray-400 font-mono mt-0.5">IP: {entry.ipAddress}</p>
-                        )}
+                    <div key={entry.id || idx} className="py-3 flex items-center justify-between gap-4">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`w-2 h-2 rounded-full shrink-0 ${
+                            idx === 0 ? 'bg-[#111827]' : 'bg-[#6b7487]/40'
+                          }`}
+                        />
+                        <div className="min-w-0">
+                          <p className="text-[13px] text-[#111827] flex items-center gap-2 flex-wrap">
+                            <span className="font-mono text-[12px] text-[#111827]">{entry.action}</span>
+                            <span className="font-mono text-[12px] text-[#4b5565] tabular-nums">
+                              {new Date(entry.timestamp).toLocaleString('en-US', {
+                                weekday: 'short',
+                                month: 'short',
+                                day: 'numeric',
+                                year: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit',
+                                hour12: true,
+                              })}
+                            </span>
+                          </p>
+                          {entry.ipAddress && (
+                            <p className="font-mono text-[11px] text-[#6b7487] mt-0.5 tabular-nums">
+                              {entry.ipAddress}
+                            </p>
+                          )}
+                        </div>
                       </div>
                       {idx === 0 && (
-                        <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full uppercase border border-emerald-200">Current Session</span>
+                        <span className="text-[12px] font-medium text-[#16a34a] bg-[#16a34a]/10 px-2 py-0.5 rounded-[6px] shrink-0">
+                          Current
+                        </span>
                       )}
                     </div>
                   ))}

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Plus, Search, Filter, Download } from 'lucide-react';
 import Modal from '../components/ui/Modal';
@@ -45,14 +45,14 @@ const Maintenance = () => {
     title: '',
     location: '',
     priority: 'Medium',
-    assignedTo: 'Unassigned'
+    assignedTo: 'Unassigned',
   });
 
   const handleAddRequest = async (e: React.FormEvent) => {
     e.preventDefault();
-    const id = `TKT-${Math.floor(Math.random() * 10000)}`; // Simple ID gen
+    const id = `TKT-${Math.floor(Math.random() * 10000)}`;
     const date = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-    
+
     const ticketToInsert = {
       id,
       title: newTicket.title,
@@ -60,21 +60,22 @@ const Maintenance = () => {
       priority: newTicket.priority,
       status: 'Pending',
       date,
-      assignedTo: newTicket.assignedTo
+      assignedTo: newTicket.assignedTo,
     };
 
     try {
       const saved = await api.post<Ticket>('/tickets', ticketToInsert);
       setTickets([saved, ...tickets]);
 
-      // Immediately notify the person who submitted the ticket
       if (user?.email) {
-        window.dispatchEvent(new CustomEvent('pvpsit_show_toast', {
-          detail: {
-            title: 'Ticket Submitted',
-            desc: `Your maintenance request for "${ticketToInsert.title}" at ${ticketToInsert.location} has been submitted.`
-          }
-        }));
+        window.dispatchEvent(
+          new CustomEvent('pvpsit_show_toast', {
+            detail: {
+              title: 'Ticket submitted',
+              desc: `${ticketToInsert.title} at ${ticketToInsert.location} has been logged.`,
+            },
+          })
+        );
       }
 
       setIsModalOpen(false);
@@ -90,11 +91,13 @@ const Maintenance = () => {
   const handleUpdateStatus = async (id: string, newStatus: string) => {
     try {
       await api.patch(`/tickets/${id}/status`, { status: newStatus });
-      setTickets(prev => prev.map(t => t.id === id ? { ...t, status: newStatus } : t));
-      
-      window.dispatchEvent(new CustomEvent('pvpsit_show_toast', {
-        detail: { title: 'Status Updated', desc: `Ticket ${id} is now ${newStatus}.` }
-      }));
+      setTickets((prev) => prev.map((t) => (t.id === id ? { ...t, status: newStatus } : t)));
+
+      window.dispatchEvent(
+        new CustomEvent('pvpsit_show_toast', {
+          detail: { title: 'Status updated', desc: `Ticket ${id} marked ${newStatus}.` },
+        })
+      );
     } catch (error) {
       console.error('Error updating ticket status:', error);
       alert('Failed to update ticket status.');
@@ -102,14 +105,16 @@ const Maintenance = () => {
   };
 
   const handleDeleteTicket = async (id: string) => {
-    if (!window.confirm("Are you sure you want to delete this maintenance ticket?")) return;
+    if (!window.confirm('Are you sure you want to delete this maintenance ticket?')) return;
     try {
       await api.delete(`/tickets/${id}`);
-      setTickets(prev => prev.filter(t => t.id !== id));
-      
-      window.dispatchEvent(new CustomEvent('pvpsit_show_toast', {
-        detail: { title: 'Ticket Deleted', desc: `Maintenance ticket ${id} has been deleted.` }
-      }));
+      setTickets((prev) => prev.filter((t) => t.id !== id));
+
+      window.dispatchEvent(
+        new CustomEvent('pvpsit_show_toast', {
+          detail: { title: 'Ticket deleted', desc: `Ticket ${id} removed.` },
+        })
+      );
     } catch (error) {
       console.error('Error deleting ticket:', error);
       alert('Failed to delete ticket.');
@@ -118,71 +123,81 @@ const Maintenance = () => {
 
   const handleExport = () => {
     const headers = ['Ticket ID', 'Issue', 'Location', 'Priority', 'Status', 'Date', 'Assigned To'];
-    const rows = tickets.map(t => `"${t.id}","${t.title}","${t.location}","${t.priority}","${t.status}","${t.date}","${t.assignedTo}"`).join('\n');
-    const csvContent = "data:text/csv;charset=utf-8," + headers.join(',') + '\n' + rows;
+    const rows = tickets
+      .map((t) => `"${t.id}","${t.title}","${t.location}","${t.priority}","${t.status}","${t.date}","${t.assignedTo}"`)
+      .join('\n');
+    const csvContent = 'data:text/csv;charset=utf-8,' + headers.join(',') + '\n' + rows;
     const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `maintenance_report_${new Date().toISOString().split('T')[0]}.csv`);
+    const link = document.createElement('a');
+    link.setAttribute('href', encodedUri);
+    link.setAttribute('download', `maintenance_report_${new Date().toISOString().split('T')[0]}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
   };
 
-  const filteredTickets = tickets.filter(t => 
-    (statusFilter === 'All' || t.status === statusFilter) &&
-    (priorityFilter === 'All' || t.priority === priorityFilter) &&
-    (t.id.toLowerCase().includes(searchQuery.toLowerCase()) || 
-     t.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
-     t.location.toLowerCase().includes(searchQuery.toLowerCase()))
+  const filteredTickets = tickets.filter(
+    (t) =>
+      (statusFilter === 'All' || t.status === statusFilter) &&
+      (priorityFilter === 'All' || t.priority === priorityFilter) &&
+      (t.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        t.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        t.location.toLowerCase().includes(searchQuery.toLowerCase()))
   );
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-8 gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Maintenance</h1>
-          <p className="text-gray-500 mt-1">Track and manage facility repair requests.</p>
+          <h1 className="text-[28px] leading-[1.15] font-medium text-[#111827]">Maintenance</h1>
+          <p className="text-[14px] text-[#4b5565] mt-1">Facility repair requests and resolution queue</p>
         </div>
-        <div className="flex gap-3 w-full sm:w-auto">
-          <button 
+        <div className="flex gap-2.5 w-full sm:w-auto">
+          <button
+            type="button"
             onClick={handleExport}
-            className="bg-white text-gray-700 border border-gray-200 px-4 py-2 rounded-xl font-medium hover:bg-gray-50 transition-colors flex items-center shadow-sm flex-1 sm:flex-none justify-center"
+            className="h-9 px-3.5 rounded-[8px] bg-white border border-[#111827]/[0.12] hover:bg-[#eceff4]/60 text-[#111827] text-[13px] font-medium flex items-center justify-center gap-2 transition-colors duration-150 flex-1 sm:flex-none cursor-pointer"
           >
-            <Download size={20} className="mr-2" />
-            Export CSV
+            <Download size={16} strokeWidth={1.5} className="text-[#4b5565]" />
+            <span>Export CSV</span>
           </button>
           {canAddRequest && (
-            <button 
+            <button
+              type="button"
               onClick={() => setIsModalOpen(true)}
-              className="bg-[#1E3A8A] text-white px-4 py-2 rounded-xl font-medium hover:bg-[#1E40AF] transition-colors flex items-center shadow-lg shadow-blue-900/20 flex-1 sm:flex-none justify-center"
+              className="h-9 px-4 rounded-[8px] bg-[#111827] hover:bg-[#27272a] active:scale-[0.98] text-white text-[13px] font-medium flex items-center justify-center gap-2 transition-[background-color,transform] duration-150 flex-1 sm:flex-none cursor-pointer"
             >
-              <Plus size={20} className="mr-2" />
-              New Request
+              <Plus size={16} strokeWidth={1.5} />
+              <span>New request</span>
             </button>
           )}
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-        <div className="p-4 border-b border-gray-100 flex flex-wrap gap-4 items-center justify-between bg-gray-50/50">
-          <div className="relative flex-1 min-w-[300px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-            <input 
-              type="text" 
-              placeholder="Search tickets..." 
+      <div className="surface-card rounded-[12px] overflow-hidden">
+        <div className="p-3 border-b border-[#111827]/[0.08] flex flex-wrap gap-3 items-center justify-between bg-[#f5f7fa]/50">
+          <div className="relative flex-1 min-w-[240px]">
+            <Search
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[#6b7487] pointer-events-none"
+              size={16}
+              strokeWidth={1.5}
+            />
+            <input
+              type="text"
+              placeholder="Search tickets"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-white border border-gray-200 rounded-xl py-2 pl-10 pr-4 outline-none focus:border-[#1E3A8A] focus:ring-1 focus:ring-[#1E3A8A] transition-all"
+              className="w-full h-9 bg-white border border-[#111827]/[0.1] rounded-[8px] pl-9 pr-3 text-[14px] text-[#111827] placeholder-[#6b7487] outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15 transition-[border-color,box-shadow] duration-150"
             />
           </div>
-          <div className="flex space-x-3">
-             <div className="flex items-center space-x-2 px-4 py-2 bg-white border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors">
-              <Filter size={18} />
-              <select 
+          <div className="flex gap-2.5 flex-wrap">
+            <div className="flex items-center gap-2 h-9 px-3 bg-white border border-[#111827]/[0.1] rounded-[8px]">
+              <Filter size={15} strokeWidth={1.5} className="text-[#6b7487]" />
+              <select
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="bg-transparent border-none outline-none cursor-pointer text-sm"
+                aria-label="Filter by status"
+                className="bg-transparent border-none outline-none cursor-pointer text-[13px] font-medium text-[#111827]"
               >
                 <option value="All">Status: All</option>
                 <option value="Pending">Pending</option>
@@ -190,12 +205,13 @@ const Maintenance = () => {
                 <option value="Completed">Completed</option>
               </select>
             </div>
-             <div className="flex items-center space-x-2 px-4 py-2 bg-white border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50 transition-colors">
-              <Filter size={18} />
-              <select 
+            <div className="flex items-center gap-2 h-9 px-3 bg-white border border-[#111827]/[0.1] rounded-[8px]">
+              <Filter size={15} strokeWidth={1.5} className="text-[#6b7487]" />
+              <select
                 value={priorityFilter}
                 onChange={(e) => setPriorityFilter(e.target.value)}
-                className="bg-transparent border-none outline-none cursor-pointer text-sm"
+                aria-label="Filter by priority"
+                className="bg-transparent border-none outline-none cursor-pointer text-[13px] font-medium text-[#111827]"
               >
                 <option value="All">Priority: All</option>
                 <option value="High">High</option>
@@ -208,69 +224,81 @@ const Maintenance = () => {
 
         <div className="hidden md:block overflow-x-auto w-full">
           {loading ? (
-             <div className="flex justify-center items-center py-20">
-               <div className="w-8 h-8 border-4 border-[#1E3A8A] border-t-transparent rounded-full animate-spin"></div>
-             </div>
+            <div className="flex justify-center items-center py-20">
+              <div className="w-6 h-6 border-2 border-[#111827] border-t-transparent rounded-full animate-spin" />
+            </div>
+          ) : filteredTickets.length === 0 ? (
+            <div className="text-center py-14 text-[#6b7487] text-[14px]">No maintenance tickets found</div>
           ) : (
-            <table className="w-full text-left border-collapse whitespace-nowrap min-w-[900px]">
+            <table className="w-full text-left border-collapse whitespace-nowrap min-w-[880px]">
               <thead>
-                <tr className="bg-gray-50 text-gray-500 text-sm border-b border-gray-200">
-                  <th className="px-4 md:px-6 py-4 font-semibold">Ticket ID</th>
-                  <th className="px-4 md:px-6 py-4 font-semibold">Issue</th>
-                  <th className="px-4 md:px-6 py-4 font-semibold">Location</th>
-                  <th className="px-4 md:px-6 py-4 font-semibold">Priority</th>
-                  <th className="px-4 md:px-6 py-4 font-semibold">Status</th>
-                  <th className="px-4 md:px-6 py-4 font-semibold">Assigned To</th>
-                  <th className="px-4 md:px-6 py-4 font-semibold">Date</th>
-                  <th className="px-4 md:px-6 py-4 font-semibold"></th>
+                <tr className="bg-[#f5f7fa]/70 text-[#6b7487] text-[12px] font-medium border-b border-[#111827]/[0.08]">
+                  <th className="px-5 py-3">Ticket</th>
+                  <th className="px-5 py-3">Issue</th>
+                  <th className="px-5 py-3">Location</th>
+                  <th className="px-5 py-3">Priority</th>
+                  <th className="px-5 py-3">Status</th>
+                  <th className="px-5 py-3">Assigned to</th>
+                  <th className="px-5 py-3">Date</th>
+                  <th className="px-5 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-gray-100">
+              <tbody className="divide-y divide-[#111827]/[0.06] text-[13px]">
                 {filteredTickets.map((ticket) => (
-                  <tr key={ticket.id} className="hover:bg-blue-50/50 transition-colors group">
-                    <td className="px-4 md:px-6 py-4">
-                      <span className="font-mono text-sm text-[#1E3A8A] font-medium">{ticket.id}</span>
+                  <tr key={ticket.id} className="hover:bg-[#f5f7fa]/60 transition-colors duration-150">
+                    <td className="px-5 py-3.5 font-mono text-[12px] text-[#111827] font-medium tabular-nums">
+                      {ticket.id}
                     </td>
-                    <td className="px-4 md:px-6 py-4">
-                      <p className="font-medium text-gray-900">{ticket.title}</p>
-                    </td>
-                    <td className="px-4 md:px-6 py-4 text-gray-600 text-sm">{ticket.location}</td>
-                    <td className="px-4 md:px-6 py-4">
-                      <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                        ticket.priority === 'High' ? 'bg-red-100 text-red-800' :
-                        ticket.priority === 'Medium' ? 'bg-amber-100 text-amber-800' :
-                        'bg-green-100 text-green-800'
-                      }`}>
+                    <td className="px-5 py-3.5 font-medium text-[#111827]">{ticket.title}</td>
+                    <td className="px-5 py-3.5 text-[#4b5565]">{ticket.location}</td>
+                    <td className="px-5 py-3.5">
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded-[6px] text-[12px] font-medium ${
+                          ticket.priority === 'High'
+                            ? 'bg-[#dc2626]/10 text-[#dc2626]'
+                            : ticket.priority === 'Medium'
+                            ? 'bg-[#d97706]/10 text-[#b45309]'
+                            : 'bg-[#16a34a]/10 text-[#15803d]'
+                        }`}
+                      >
                         {ticket.priority}
                       </span>
                     </td>
-                    <td className="px-4 md:px-6 py-4">
-                      <div className="flex items-center">
-                        <div className={`w-2 h-2 rounded-full mr-2 ${
-                          ticket.status === 'Pending' ? 'bg-amber-500' :
-                          ticket.status === 'In Progress' ? 'bg-blue-500' :
-                          'bg-green-500'
-                        }`}></div>
-                        <span className="text-sm font-medium text-gray-700">{ticket.status}</span>
-                      </div>
+                    <td className="px-5 py-3.5">
+                      <span className="inline-flex items-center gap-1.5 text-[#111827]">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            ticket.status === 'Pending'
+                              ? 'bg-[#d97706]'
+                              : ticket.status === 'In Progress'
+                              ? 'bg-[#111827]'
+                              : 'bg-[#16a34a]'
+                          }`}
+                        />
+                        {ticket.status}
+                      </span>
                     </td>
-                    <td className="px-4 md:px-6 py-4 text-sm text-gray-600">{ticket.assignedTo}</td>
-                    <td className="px-4 md:px-6 py-4 text-sm text-gray-500">{ticket.date}</td>
-                    <td className="px-4 md:px-6 py-4 text-right whitespace-nowrap">
-                      <div className="flex items-center justify-end space-x-2">
+                    <td className="px-5 py-3.5 text-[#4b5565]">{ticket.assignedTo}</td>
+                    <td className="px-5 py-3.5 font-mono text-[12px] text-[#6b7487] tabular-nums">
+                      {ticket.date}
+                    </td>
+                    <td className="px-5 py-3.5 text-right whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-2">
                         {isAdmin && (
                           <>
                             {ticket.status !== 'Completed' && (
-                              <button 
+                              <button
+                                type="button"
                                 onClick={() => handleUpdateStatus(ticket.id, 'Completed')}
-                                className="px-2 py-1 bg-green-600 hover:bg-green-700 text-white text-xs font-semibold rounded-lg transition-colors shadow-sm"
+                                className="h-7 px-2.5 bg-[#16a34a] hover:bg-[#15803d] text-white text-[12px] font-medium rounded-[6px] transition-colors duration-150 cursor-pointer"
                               >
-                                Repaired
+                                Mark repaired
                               </button>
                             )}
-                            <button 
+                            <button
+                              type="button"
                               onClick={() => handleDeleteTicket(ticket.id)}
-                              className="px-2 py-1 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg transition-colors shadow-sm"
+                              className="h-7 px-2.5 text-[#dc2626] hover:bg-[#dc2626]/[0.08] text-[12px] font-medium rounded-[6px] transition-colors duration-150 cursor-pointer"
                             >
                               Delete
                             </button>
@@ -285,66 +313,63 @@ const Maintenance = () => {
           )}
         </div>
 
-        {/* Mobile View */}
         <div className="md:hidden">
           {loading ? (
             <div className="flex justify-center items-center py-20">
-              <div className="w-8 h-8 border-4 border-[#1E3A8A] border-t-transparent rounded-full animate-spin"></div>
+              <div className="w-6 h-6 border-2 border-[#111827] border-t-transparent rounded-full animate-spin" />
             </div>
           ) : filteredTickets.length === 0 ? (
-            <div className="text-center py-12 text-gray-500">No tickets found</div>
+            <div className="text-center py-12 text-[#6b7487] text-[13px]">No tickets found</div>
           ) : (
-            <div className="flex flex-col divide-y divide-gray-100">
+            <div className="divide-y divide-[#111827]/[0.06]">
               {filteredTickets.map((ticket) => (
-                <div key={ticket.id} className="p-4 hover:bg-gray-50 transition-colors">
-                  <div className="flex justify-between items-start mb-2">
+                <div key={ticket.id} className="p-4 space-y-3">
+                  <div className="flex justify-between items-start gap-2">
                     <div>
-                      <span className="font-mono text-xs text-[#1E3A8A] font-semibold">{ticket.id}</span>
-                      <h3 className="font-medium text-gray-900 leading-tight mt-0.5">{ticket.title}</h3>
+                      <span className="font-mono text-[12px] text-[#111827] font-medium tabular-nums">
+                        {ticket.id}
+                      </span>
+                      <h3 className="font-medium text-[14px] text-[#111827] mt-0.5">{ticket.title}</h3>
                     </div>
-                    <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${
-                      ticket.priority === 'High' ? 'bg-red-100 text-red-700' :
-                      ticket.priority === 'Medium' ? 'bg-amber-100 text-amber-700' :
-                      'bg-green-100 text-green-700'
-                    }`}>
+                    <span
+                      className={`px-2 py-0.5 rounded-[6px] text-[12px] font-medium ${
+                        ticket.priority === 'High'
+                          ? 'bg-[#dc2626]/10 text-[#dc2626]'
+                          : ticket.priority === 'Medium'
+                          ? 'bg-[#d97706]/10 text-[#b45309]'
+                          : 'bg-[#16a34a]/10 text-[#15803d]'
+                      }`}
+                    >
                       {ticket.priority}
                     </span>
                   </div>
-                  
-                  <div className="grid grid-cols-2 gap-y-2 text-sm mt-3">
-                    <div className="text-gray-500 text-xs">Location</div>
-                    <div className="text-right text-gray-900 font-medium text-xs">{ticket.location}</div>
-                    
-                    <div className="text-gray-500 text-xs">Status</div>
-                    <div className="flex justify-end items-center">
-                      <div className={`w-1.5 h-1.5 rounded-full mr-1.5 ${
-                        ticket.status === 'Pending' ? 'bg-amber-500' :
-                        ticket.status === 'In Progress' ? 'bg-blue-500' :
-                        'bg-green-500'
-                      }`}></div>
-                      <span className="font-medium text-gray-700 text-xs">{ticket.status}</span>
-                    </div>
-                    
-                    <div className="text-gray-500 text-xs">Assigned To</div>
-                    <div className="text-right text-gray-900 text-xs">{ticket.assignedTo}</div>
-                    
-                    <div className="text-gray-500 text-xs">Date</div>
-                    <div className="text-right text-gray-900 text-xs">{ticket.date}</div>
+
+                  <div className="grid grid-cols-2 gap-y-1.5 text-[12px]">
+                    <span className="text-[#6b7487]">Location</span>
+                    <span className="text-right text-[#111827] font-medium">{ticket.location}</span>
+                    <span className="text-[#6b7487]">Status</span>
+                    <span className="text-right text-[#111827]">{ticket.status}</span>
+                    <span className="text-[#6b7487]">Assigned to</span>
+                    <span className="text-right text-[#4b5565]">{ticket.assignedTo}</span>
+                    <span className="text-[#6b7487]">Date</span>
+                    <span className="text-right font-mono text-[#6b7487] tabular-nums">{ticket.date}</span>
                   </div>
-                  
+
                   {isAdmin && (
-                    <div className="flex justify-end gap-2 pt-3 mt-3 border-t border-gray-50">
+                    <div className="flex gap-2 pt-2 border-t border-[#111827]/[0.06]">
                       {ticket.status !== 'Completed' && (
-                        <button 
+                        <button
+                          type="button"
                           onClick={() => handleUpdateStatus(ticket.id, 'Completed')}
-                          className="px-3 py-1.5 bg-green-600 hover:bg-green-700 text-white text-xs font-semibold rounded-lg shadow-sm flex-1"
+                          className="h-8 px-3 bg-[#16a34a] text-white text-[12px] font-medium rounded-[6px] flex-1 cursor-pointer"
                         >
-                          Repaired
+                          Mark repaired
                         </button>
                       )}
-                      <button 
+                      <button
+                        type="button"
                         onClick={() => handleDeleteTicket(ticket.id)}
-                        className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg shadow-sm flex-1"
+                        className="h-8 px-3 bg-[#dc2626]/[0.08] text-[#dc2626] text-[12px] font-medium rounded-[6px] flex-1 cursor-pointer"
                       >
                         Delete
                       </button>
@@ -357,21 +382,39 @@ const Maintenance = () => {
         </div>
       </div>
 
-      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="New Maintenance Request">
+      <Modal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} title="New maintenance request">
         <form onSubmit={handleAddRequest} className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Issue Description</label>
-            <input required type="text" value={newTicket.title} onChange={e => setNewTicket({...newTicket, title: e.target.value})} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-[#1E3A8A] focus:border-[#1E3A8A] outline-none" placeholder="e.g. Broken Projector Mount" />
+            <label className="block text-[13px] font-medium text-[#111827] mb-1">Issue description</label>
+            <input
+              required
+              type="text"
+              value={newTicket.title}
+              onChange={(e) => setNewTicket({ ...newTicket, title: e.target.value })}
+              className="w-full h-9 px-3 border border-[#111827]/[0.14] rounded-[8px] text-[14px] focus:border-[#111827] outline-none"
+              placeholder="Broken projector mount"
+            />
           </div>
-          
+
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Location</label>
-              <input required type="text" value={newTicket.location} onChange={e => setNewTicket({...newTicket, location: e.target.value})} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-[#1E3A8A] focus:border-[#1E3A8A] outline-none" placeholder="e.g. CSE Lab 1" />
+              <label className="block text-[13px] font-medium text-[#111827] mb-1">Location</label>
+              <input
+                required
+                type="text"
+                value={newTicket.location}
+                onChange={(e) => setNewTicket({ ...newTicket, location: e.target.value })}
+                className="w-full h-9 px-3 border border-[#111827]/[0.14] rounded-[8px] text-[14px] focus:border-[#111827] outline-none"
+                placeholder="CSE Lab 1"
+              />
             </div>
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Priority</label>
-              <select value={newTicket.priority} onChange={e => setNewTicket({...newTicket, priority: e.target.value})} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-[#1E3A8A] outline-none">
+              <label className="block text-[13px] font-medium text-[#111827] mb-1">Priority</label>
+              <select
+                value={newTicket.priority}
+                onChange={(e) => setNewTicket({ ...newTicket, priority: e.target.value })}
+                className="w-full h-9 px-3 border border-[#111827]/[0.14] rounded-[8px] text-[14px] bg-white focus:border-[#111827] outline-none"
+              >
                 <option>Low</option>
                 <option>Medium</option>
                 <option>High</option>
@@ -380,8 +423,12 @@ const Maintenance = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Assign To (Optional)</label>
-            <select value={newTicket.assignedTo} onChange={e => setNewTicket({...newTicket, assignedTo: e.target.value})} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-[#1E3A8A] outline-none">
+            <label className="block text-[13px] font-medium text-[#111827] mb-1">Assign to</label>
+            <select
+              value={newTicket.assignedTo}
+              onChange={(e) => setNewTicket({ ...newTicket, assignedTo: e.target.value })}
+              className="w-full h-9 px-3 border border-[#111827]/[0.14] rounded-[8px] text-[14px] bg-white focus:border-[#111827] outline-none"
+            >
               <option>Unassigned</option>
               <option>CSE Dept</option>
               <option>ECE Dept</option>
@@ -392,9 +439,20 @@ const Maintenance = () => {
             </select>
           </div>
 
-          <div className="pt-4 flex justify-end space-x-3 border-t border-gray-100 mt-6">
-            <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg font-medium transition-colors">Cancel</button>
-            <button type="submit" className="px-4 py-2 bg-[#1E3A8A] text-white rounded-lg font-medium hover:bg-[#1E40AF] transition-colors">Submit Request</button>
+          <div className="pt-4 flex justify-end gap-2 border-t border-[#111827]/[0.08]">
+            <button
+              type="button"
+              onClick={() => setIsModalOpen(false)}
+              className="h-9 px-4 rounded-[8px] bg-[#eceff4] hover:bg-[#e2e6ee] text-[#111827] text-[13px] font-medium transition-colors duration-150 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              className="h-9 px-4 rounded-[8px] bg-[#111827] hover:bg-[#27272a] text-white text-[13px] font-medium transition-colors duration-150 cursor-pointer"
+            >
+              Submit request
+            </button>
           </div>
         </form>
       </Modal>

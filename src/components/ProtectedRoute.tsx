@@ -1,4 +1,4 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+﻿import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
 const ProtectedRoute = () => {
@@ -7,8 +7,8 @@ const ProtectedRoute = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#F3F4F6] flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-[#1E3A8A] border-t-transparent rounded-full animate-spin"></div>
+      <div className="min-h-screen bg-[#f5f7fa] flex items-center justify-center">
+        <div className="w-6 h-6 border-2 border-[#111827] border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }

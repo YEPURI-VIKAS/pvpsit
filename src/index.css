@@ -1,52 +1,114 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
 @theme {
-  --color-primary: #1E3A8A; /* Royal Blue */
-  --color-primary-dark: #1E40AF;
-  --color-primary-light: #3B82F6;
-  --color-secondary: #991B1B; /* Maroon */
+  --color-primary: #111827;
+  --color-primary-hover: #27272a;
+  --color-primary-dark: #27272a;
+  --color-primary-light: #4b5565;
+  --color-secondary: #991B1B;
   --color-secondary-light: #B91C1C;
-  --color-background: #F3F4F6;
-  --color-surface: #FFFFFF;
-  --color-surface-dark: #1F2937;
-  
-  --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-  --font-heading: 'Outfit', 'Inter', system-ui, sans-serif;
+
+  --color-background: #f5f7fa;
+  --color-surface: #ffffff;
+  --color-raised: #eceff4;
+  --color-ink: #111827;
+  --color-ink-secondary: #4b5565;
+  --color-ink-muted: #6b7487;
+  --color-hairline: rgba(17, 24, 39, 0.08);
+  --color-positive: #16a34a;
+  --color-negative: #dc2626;
+
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --ease-architectural: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
-  body {
-    @apply bg-gray-50 text-gray-900 font-sans antialiased;
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-background);
+    color: var(--color-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
   }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
   h1, h2, h3, h4, h5, h6 {
-    @apply font-heading tracking-tight;
+    font-family: var(--font-heading);
+    font-weight: 500;
+    color: var(--color-ink);
+  }
+}
+
+@keyframes pageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes menuEnter {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
 @layer utilities {
-  .glass-card {
-    @apply bg-white/80 backdrop-blur-md border border-white/20 shadow-xl;
+  .surface-card {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-hairline);
+    box-shadow: 0 1px 2px rgba(17, 24, 39, 0.04);
   }
-  .glass-card-dark {
-    @apply bg-gray-900/80 backdrop-blur-md border border-gray-700/50 shadow-xl;
+
+  .surface-floating {
+    background-color: var(--color-surface);
+    border: 1px solid var(--color-hairline);
+    box-shadow: 0 8px 24px rgba(17, 24, 39, 0.06);
   }
-  
-  .hover-lift {
-    @apply transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-lg;
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .animate-page-enter {
+    animation: pageEnter 320ms var(--ease-architectural) both;
+  }
+
+  .animate-menu-enter {
+    animation: menuEnter 180ms var(--ease-architectural) both;
   }
 }
 
-/* Custom Scrollbar */
+/* Scrollbar */
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  @apply bg-gray-300 rounded-full;
+  background: rgba(17, 24, 39, 0.14);
+  border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  @apply bg-gray-400;
+  background: rgba(17, 24, 39, 0.24);
 }
