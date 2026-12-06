@@ -256,7 +256,7 @@ public class AuthController {
         loginFailures.remove(rateKey);
         User user = userOpt.get();
 
-        if (!otpRequired) {
+        if (!otpRequired || Boolean.TRUE.equals(user.getEmailVerified())) {
             user.setLastLogin(LocalDateTime.now(ZoneOffset.UTC));
             userRepository.save(user);
             loginHistoryRepository.save(new LoginHistory(user.getId(), user.getEmail(), user.getFullName(), "LOGIN", null));
