@@ -34,8 +34,11 @@ public class AuthController {
     private static final int MAX_LOGIN_FAILURES = 10;
     private static final long RATE_WINDOW_MS = 5 * 60 * 1000L;
     private static final int MAX_RESENDS = 3;
+    private static final String PURPOSE_PASSWORD_RESET = "PASSWORD_RESET";
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private final Map<String, Deque<Long>> loginFailures = new ConcurrentHashMap<>();
+
+    private record OtpCheckResult(EmailOtp record, User user, ResponseEntity<?> error) {}
 
     @Value("${app.otp.required:true}")
     private boolean otpRequired;
@@ -272,20 +275,18 @@ public class AuthController {
         }
     }
 
-    @PostMapping("/verify-otp")
-    public ResponseEntity<?> verifyOtp(@RequestBody Map<String, String> request) {
-        if (request == null) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Verification payload is required."));
-        }
-        String challengeToken = request.get("challengeToken");
-        String otp = request.get("otp") == null ? "" : request.get("otp").trim();
+    private OtpCheckResult validateAndConsumeOtp(String challengeToken, String otp, boolean resetFlow) {
+        String restartMsg = resetFlow
+                ? "Verification session expired. Please request a new password reset."
+                : "Verification session expired. Please sign in again.";
 
         if (InputSanitizer.isBlank(challengeToken) || !tokenProvider.validateOtpChallengeToken(challengeToken)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("message", "Verification session expired. Please sign in again."));
+            return new OtpCheckResult(null, null, ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", restartMsg)));
         }
-        if (!otp.matches("^\\d{6}$")) {
-            return ResponseEntity.badRequest().body(Map.of("message", "Enter a valid 6-digit verification code."));
+        if (otp == null || !otp.matches("^\\d{6}$")) {
+            return new OtpCheckResult(null, null, ResponseEntity.badRequest()
+                    .body(Map.of("message", "Enter a valid 6-digit verification code.")));
         }
 
         String challengeId = tokenProvider.getChallengeIdFromToken(challengeToken);
@@ -293,26 +294,31 @@ public class AuthController {
 
         Optional<EmailOtp> otpOpt = emailOtpRepository.findByChallengeId(challengeId);
         if (otpOpt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("message", "Verification challenge not found."));
+            return new OtpCheckResult(null, null, ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "Verification challenge not found.")));
         }
 
         EmailOtp record = otpOpt.get();
+        boolean isResetRecord = PURPOSE_PASSWORD_RESET.equalsIgnoreCase(record.getPurpose());
+        if (resetFlow != isResetRecord) {
+            return new OtpCheckResult(null, null, ResponseEntity.badRequest()
+                    .body(Map.of("message", "This verification code is not valid for this action.")));
+        }
         if (record.isUsed() || !record.getEmail().equalsIgnoreCase(email)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("message", "This verification code is no longer valid. Please request a new one."));
+            return new OtpCheckResult(null, null, ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "This verification code is no longer valid. Please request a new one.")));
         }
         if (LocalDateTime.now(ZoneOffset.UTC).isAfter(record.getExpiresAt())) {
             record.setUsed(true);
             emailOtpRepository.save(record);
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("message", "Verification code expired. Please sign in again."));
+            return new OtpCheckResult(null, null, ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "Verification code expired. Please request a new one.")));
         }
         if (record.getAttempts() >= otpMaxAttempts) {
             record.setUsed(true);
             emailOtpRepository.save(record);
-            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-                    .body(Map.of("message", "Too many incorrect codes entered. Please sign in again."));
+            return new OtpCheckResult(null, null, ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("message", "Too many incorrect codes entered. Please request a new one.")));
         }
 
         if (!passwordEncoder.matches(otp, record.getOtpHash())) {
@@ -325,19 +331,36 @@ public class AuthController {
             int remaining = Math.max(0, otpMaxAttempts - updatedAttempts);
             String msg = remaining > 0
                     ? "Incorrect verification code. " + remaining + " attempt(s) remaining."
-                    : "Too many incorrect codes entered. Please sign in again.";
-            return ResponseEntity.badRequest().body(Map.of("message", msg));
+                    : "Too many incorrect codes entered. Please request a new one.";
+            return new OtpCheckResult(null, null, ResponseEntity.badRequest().body(Map.of("message", msg)));
         }
 
         Optional<User> userOpt = userRepository.findByEmail(email);
         if (userOpt.isEmpty()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", "User account no longer exists."));
+            return new OtpCheckResult(null, null, ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("message", "User account no longer exists.")));
         }
 
         record.setUsed(true);
         emailOtpRepository.save(record);
+        return new OtpCheckResult(record, userOpt.get(), null);
+    }
 
-        User user = userOpt.get();
+    @PostMapping("/verify-otp")
+    public ResponseEntity<?> verifyOtp(@RequestBody Map<String, String> request) {
+        if (request == null) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Verification payload is required."));
+        }
+        String challengeToken = request.get("challengeToken");
+        String otp = request.get("otp") == null ? "" : request.get("otp").trim();
+
+        OtpCheckResult check = validateAndConsumeOtp(challengeToken, otp, false);
+        if (check.error() != null) {
+            return check.error();
+        }
+
+        EmailOtp record = check.record();
+        User user = check.user();
         user.setEmailVerified(true);
         user.setLastLogin(LocalDateTime.now(ZoneOffset.UTC));
         userRepository.save(user);
@@ -350,6 +373,61 @@ public class AuthController {
         response.put("token", accessToken);
         response.put("user", buildUserMap(user));
         return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<?> forgotPassword(@RequestBody Map<String, String> request, HttpServletRequest httpRequest) {
+        String email = request == null ? null : InputSanitizer.normalizeEmail(request.get("email"));
+        if (!InputSanitizer.isValidEmail(email)) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Please enter a valid email address."));
+        }
+
+        String rateKey = "pwreset|" + httpRequest.getRemoteAddr() + "|" + email;
+        if (isRateLimited(rateKey)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("message", "Too many password reset requests. Please try again in a few minutes."));
+        }
+        recordFailure(rateKey);
+
+        Optional<User> userOpt = userRepository.findByEmail(email);
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("message", "No account found with that email address."));
+        }
+
+        try {
+            Map<String, Object> challenge = issueOtpChallenge(userOpt.get(), PURPOSE_PASSWORD_RESET);
+            challenge.put("message", "A 6-digit password reset code has been sent to " + userOpt.get().getEmail() + ".");
+            return ResponseEntity.ok(challenge);
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of("message", ex.getMessage()));
+        }
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> request, HttpServletRequest httpRequest) {
+        if (request == null) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Password reset payload is required."));
+        }
+        String challengeToken = request.get("challengeToken");
+        String otp = request.get("otp") == null ? "" : request.get("otp").trim();
+        String newPassword = request.get("newPassword");
+
+        if (newPassword == null || newPassword.length() < 6) {
+            return ResponseEntity.badRequest().body(Map.of("message", "New password must be at least 6 characters."));
+        }
+
+        OtpCheckResult check = validateAndConsumeOtp(challengeToken, otp, true);
+        if (check.error() != null) {
+            return check.error();
+        }
+
+        User user = check.user();
+        user.setPassword(passwordEncoder.encode(newPassword));
+        user.setEmailVerified(true);
+        userRepository.save(user);
+
+        loginFailures.remove(httpRequest.getRemoteAddr() + "|" + user.getEmail());
+        return ResponseEntity.ok(Map.of("message", "Password reset successfully. You can now sign in with your new password."));
     }
 
     @PostMapping("/resend-otp")

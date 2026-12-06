@@ -48,6 +48,8 @@ interface AuthContextType {
   signup: (email: string, password: string, fullName: string, role: string) => Promise<OtpChallengeResult>;
   verifyOtp: (challengeToken: string, otp: string) => Promise<void>;
   resendOtp: (challengeToken: string) => Promise<ResendOtpResponse>;
+  forgotPassword: (email: string) => Promise<OtpChallengeResult>;
+  resetPassword: (challengeToken: string, otp: string, newPassword: string) => Promise<{ message?: string }>;
   signOut: () => Promise<void>;
   updateUser: (updatedUser: AppUser) => void;
 }
@@ -162,6 +164,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return api.post<ResendOtpResponse>('/auth/resend-otp', { challengeToken });
   };
 
+  const forgotPassword = async (email: string): Promise<OtpChallengeResult> => {
+    const response = await api.post<AuthResponse>('/auth/forgot-password', { email });
+    return {
+      otpRequired: true,
+      challengeToken: response.challengeToken,
+      email: response.email || email,
+      purpose: response.purpose || 'PASSWORD_RESET',
+      expiresInSeconds: response.expiresInSeconds,
+      resendCooldownSeconds: response.resendCooldownSeconds,
+      message: response.message,
+    };
+  };
+
+  const resetPassword = async (
+    challengeToken: string,
+    otp: string,
+    newPassword: string
+  ): Promise<{ message?: string }> => {
+    return api.post<{ message?: string }>('/auth/reset-password', {
+      challengeToken,
+      otp,
+      newPassword,
+    });
+  };
+
   const signOut = async () => {
     localStorage.removeItem('jwt_token');
     localStorage.removeItem('app_user');
@@ -174,7 +201,20 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, signup, verifyOtp, resendOtp, signOut, updateUser }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        login,
+        signup,
+        verifyOtp,
+        resendOtp,
+        forgotPassword,
+        resetPassword,
+        signOut,
+        updateUser,
+      }}
+    >
       {!loading && children}
     </AuthContext.Provider>
   );

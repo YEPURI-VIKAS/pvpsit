@@ -3,13 +3,16 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import type { OtpChallengeResult } from '../context/AuthContext';
 import OtpVerificationForm from '../components/OtpVerificationForm';
-import { DoorOpen, Mail, Lock, AlertCircle } from 'lucide-react';
+import ForgotPasswordForm from '../components/ForgotPasswordForm';
+import { DoorOpen, Mail, Lock, AlertCircle, CheckCircle2 } from 'lucide-react';
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [otpChallenge, setOtpChallenge] = useState<OtpChallengeResult | null>(null);
+  const [forgotMode, setForgotMode] = useState(false);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   const navigate = useNavigate();
   const location = useLocation();
@@ -24,6 +27,7 @@ const Login = () => {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setSuccessMessage(null);
 
     try {
       const result = await login(email, password);
@@ -79,7 +83,22 @@ const Login = () => {
 
       <main className="flex-1 flex items-center justify-center px-4 py-12">
         <div className="surface-card rounded-[16px] p-6 sm:p-8 max-w-md w-full animate-page-enter">
-          {otpChallenge?.challengeToken ? (
+          {forgotMode ? (
+            <ForgotPasswordForm
+              initialEmail={email}
+              onBack={() => {
+                setForgotMode(false);
+                setError(null);
+              }}
+              onSuccess={(resetEmail, message) => {
+                setForgotMode(false);
+                setEmail(resetEmail);
+                setPassword('');
+                setError(null);
+                setSuccessMessage(message);
+              }}
+            />
+          ) : otpChallenge?.challengeToken ? (
             <OtpVerificationForm
               email={otpChallenge.email || email}
               initialCooldown={otpChallenge.resendCooldownSeconds ?? 30}
@@ -111,6 +130,13 @@ const Login = () => {
                   </div>
                 )}
 
+                {successMessage && (
+                  <div className="bg-[#16a34a]/[0.06] border border-[#16a34a]/20 px-3.5 py-3 rounded-[8px] flex items-start gap-2.5">
+                    <CheckCircle2 className="text-[#16a34a] shrink-0 mt-0.5" size={16} strokeWidth={1.5} />
+                    <p className="text-[13px] text-[#15803d] leading-5">{successMessage}</p>
+                  </div>
+                )}
+
                 <div>
                   <label htmlFor="login-email" className="block text-[13px] font-medium text-[#111827] mb-1.5">
                     Email address
@@ -132,9 +158,22 @@ const Login = () => {
                 </div>
 
                 <div>
-                  <label htmlFor="login-password" className="block text-[13px] font-medium text-[#111827] mb-1.5">
-                    Password
-                  </label>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor="login-password" className="block text-[13px] font-medium text-[#111827]">
+                      Password
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotMode(true);
+                        setError(null);
+                        setSuccessMessage(null);
+                      }}
+                      className="text-[12px] font-medium text-[#4b5565] hover:text-[#111827] hover:underline transition-colors cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                       <Lock size={16} strokeWidth={1.5} className="text-[#6b7487]" />

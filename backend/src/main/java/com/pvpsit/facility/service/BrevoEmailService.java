@@ -57,7 +57,11 @@ public class BrevoEmailService {
         long minutes = Math.max(1, otpExpirationSeconds / 60);
         String safeName = HtmlUtils.htmlEscape(recipientName != null && !recipientName.isBlank() ? recipientName : "User");
         String safeCode = HtmlUtils.htmlEscape(otpCode);
-        String actionLabel = "SIGNUP".equalsIgnoreCase(purpose) ? "complete your registration" : "sign in to your account";
+        String actionLabel = switch (purpose == null ? "" : purpose.toUpperCase()) {
+            case "SIGNUP" -> "complete your registration";
+            case "PASSWORD_RESET" -> "reset your password";
+            default -> "sign in to your account";
+        };
 
         String subject = "PVPSIT Facility Manager — Your verification code (" + otpCode + ")";
         String htmlContent = """
