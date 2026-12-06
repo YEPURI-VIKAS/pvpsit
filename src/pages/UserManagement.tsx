@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import Modal from '../components/ui/Modal';
 import { api } from '../lib/api';
+import { formatDeviceDateTime } from '../lib/date';
 import { useAuth } from '../context/AuthContext';
 
 interface User {
@@ -30,7 +31,6 @@ interface LoginEntry {
   email: string;
   timestamp: string;
   action: string;
-  ipAddress?: string;
 }
 
 const ROLES = ['Student', 'Faculty / Staff', 'Admin'];
@@ -137,21 +137,14 @@ const UserManagement = () => {
 
   const formatLastLogin = (u: User, userHistory: LoginEntry[]) => {
     const rawTime = u.lastLogin || userHistory[0]?.timestamp;
-    if (!rawTime) return 'Never';
-    try {
-      const d = new Date(rawTime);
-      if (isNaN(d.getTime())) return 'Never';
-      return d.toLocaleString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-      });
-    } catch {
-      return 'Never';
-    }
+    return formatDeviceDateTime(rawTime, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    });
   };
 
   const filteredUsers = users.filter((u) => {
@@ -369,20 +362,21 @@ const UserManagement = () => {
                                       <span className="text-[#111827] flex items-center gap-2">
                                         <span className="font-mono text-[#111827]">{entry.action}</span>
                                         <span className="font-mono text-[#4b5565] tabular-nums">
-                                          {new Date(entry.timestamp).toLocaleString('en-US', {
-                                            month: 'short',
-                                            day: 'numeric',
-                                            year: 'numeric',
-                                            hour: '2-digit',
-                                            minute: '2-digit',
-                                          })}
+                                          {formatDeviceDateTime(
+                                            entry.timestamp,
+                                            {
+                                              weekday: 'short',
+                                              month: 'short',
+                                              day: 'numeric',
+                                              year: 'numeric',
+                                              hour: '2-digit',
+                                              minute: '2-digit',
+                                              hour12: true,
+                                            },
+                                            '—'
+                                          )}
                                         </span>
                                       </span>
-                                      {entry.ipAddress && (
-                                        <span className="text-[#6b7487] font-mono tabular-nums">
-                                          {entry.ipAddress}
-                                        </span>
-                                      )}
                                     </div>
                                   ))}
                                 </div>
@@ -492,12 +486,17 @@ const UserManagement = () => {
                           >
                             <span className="font-mono text-[#111827]">{entry.action}</span>
                             <span className="font-mono text-[#4b5565] tabular-nums">
-                              {new Date(entry.timestamp).toLocaleString('en-US', {
-                                month: 'short',
-                                day: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })}
+                              {formatDeviceDateTime(
+                                entry.timestamp,
+                                {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                  hour12: true,
+                                },
+                                '—'
+                              )}
                             </span>
                           </div>
                         ))

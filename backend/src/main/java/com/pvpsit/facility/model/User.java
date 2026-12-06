@@ -2,6 +2,7 @@ package com.pvpsit.facility.model;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @Entity
 @Table(name = "users")
@@ -29,7 +30,7 @@ public class User {
     private Boolean emailVerified = false;
 
     @Column
-    private LocalDateTime createdAt = LocalDateTime.now();
+    private LocalDateTime createdAt = LocalDateTime.now(ZoneOffset.UTC);
 
     @Column
     private LocalDateTime lastLogin;
@@ -42,8 +43,8 @@ public class User {
         this.fullName = fullName;
         this.role = role;
         this.emailVerified = false;
-        this.createdAt = LocalDateTime.now();
-        this.lastLogin = LocalDateTime.now();
+        this.createdAt = LocalDateTime.now(ZoneOffset.UTC);
+        this.lastLogin = LocalDateTime.now(ZoneOffset.UTC);
     }
 
     public Long getId() { return id; }

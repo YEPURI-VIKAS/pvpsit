@@ -1,7 +1,9 @@
 package com.pvpsit.facility.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @Entity
 @Table(name = "app_login_history")
@@ -25,6 +27,7 @@ public class LoginHistory {
     @Column(nullable = false)
     private LocalDateTime timestamp;
 
+    @JsonIgnore
     private String ipAddress;
 
     public LoginHistory() {}
@@ -34,7 +37,7 @@ public class LoginHistory {
         this.email = email;
         this.fullName = fullName;
         this.action = action;
-        this.timestamp = LocalDateTime.now();
+        this.timestamp = LocalDateTime.now(ZoneOffset.UTC);
         this.ipAddress = ipAddress;
     }
 

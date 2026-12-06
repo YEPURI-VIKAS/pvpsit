@@ -63,7 +63,7 @@ public class DataInitializer implements CommandLineRunner {
             savedUsers = userRepository.saveAll(savedUsers);
 
             for (User u : savedUsers) {
-                loginHistoryRepository.save(new LoginHistory(u.getId(), u.getEmail(), u.getFullName(), "LOGIN", "127.0.0.1"));
+                loginHistoryRepository.save(new LoginHistory(u.getId(), u.getEmail(), u.getFullName(), "LOGIN", null));
             }
         }
 

@@ -22,6 +22,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedDeque;
@@ -78,8 +79,12 @@ public class AuthController {
         userMap.put("emailVerified", Boolean.TRUE.equals(user.getEmailVerified()));
         userMap.put("avatarUrl", user.getAvatarUrl() != null ? user.getAvatarUrl() : "");
         userMap.put("avatar_url", user.getAvatarUrl() != null ? user.getAvatarUrl() : "");
-        userMap.put("createdAt", user.getCreatedAt() != null ? user.getCreatedAt().toString() : null);
-        userMap.put("lastLogin", user.getLastLogin() != null ? user.getLastLogin().toString() : null);
+        userMap.put("createdAt", user.getCreatedAt() != null
+                ? user.getCreatedAt().atOffset(ZoneOffset.UTC).toInstant().toString()
+                : null);
+        userMap.put("lastLogin", user.getLastLogin() != null
+                ? user.getLastLogin().atOffset(ZoneOffset.UTC).toInstant().toString()
+                : null);
         return userMap;
     }
 
@@ -119,7 +124,7 @@ public class AuthController {
 
         String code = generateSixDigitOtp();
         String challengeId = UUID.randomUUID().toString();
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
 
         EmailOtp record = new EmailOtp();
         record.setChallengeId(challengeId);
@@ -153,7 +158,7 @@ public class AuthController {
     }
 
     @PostMapping("/signup")
-    public ResponseEntity<?> registerUser(@RequestBody Map<String, String> request, HttpServletRequest httpRequest) {
+    public ResponseEntity<?> registerUser(@RequestBody Map<String, String> request) {
         if (request == null) {
             return ResponseEntity.badRequest().body(Map.of("message", "Request body is required."));
         }
@@ -205,8 +210,7 @@ public class AuthController {
         }
 
         if (!otpRequired) {
-            String ip = httpRequest.getRemoteAddr();
-            loginHistoryRepository.save(new LoginHistory(user.getId(), user.getEmail(), user.getFullName(), "SIGNUP", ip));
+            loginHistoryRepository.save(new LoginHistory(user.getId(), user.getEmail(), user.getFullName(), "SIGNUP", null));
             String token = tokenProvider.generateToken(user.getEmail(), user.getRole(), user.getFullName());
             Map<String, Object> response = new HashMap<>();
             response.put("otpRequired", false);
@@ -250,10 +254,9 @@ public class AuthController {
         User user = userOpt.get();
 
         if (!otpRequired) {
-            user.setLastLogin(LocalDateTime.now());
+            user.setLastLogin(LocalDateTime.now(ZoneOffset.UTC));
             userRepository.save(user);
-            String ip = httpRequest.getRemoteAddr();
-            loginHistoryRepository.save(new LoginHistory(user.getId(), user.getEmail(), user.getFullName(), "LOGIN", ip));
+            loginHistoryRepository.save(new LoginHistory(user.getId(), user.getEmail(), user.getFullName(), "LOGIN", null));
             String token = tokenProvider.generateToken(user.getEmail(), user.getRole(), user.getFullName());
             Map<String, Object> response = new HashMap<>();
             response.put("otpRequired", false);
@@ -270,7 +273,7 @@ public class AuthController {
     }
 
     @PostMapping("/verify-otp")
-    public ResponseEntity<?> verifyOtp(@RequestBody Map<String, String> request, HttpServletRequest httpRequest) {
+    public ResponseEntity<?> verifyOtp(@RequestBody Map<String, String> request) {
         if (request == null) {
             return ResponseEntity.badRequest().body(Map.of("message", "Verification payload is required."));
         }
@@ -299,7 +302,7 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "This verification code is no longer valid. Please request a new one."));
         }
-        if (LocalDateTime.now().isAfter(record.getExpiresAt())) {
+        if (LocalDateTime.now(ZoneOffset.UTC).isAfter(record.getExpiresAt())) {
             record.setUsed(true);
             emailOtpRepository.save(record);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -336,12 +339,11 @@ public class AuthController {
 
         User user = userOpt.get();
         user.setEmailVerified(true);
-        user.setLastLogin(LocalDateTime.now());
+        user.setLastLogin(LocalDateTime.now(ZoneOffset.UTC));
         userRepository.save(user);
 
-        String ip = httpRequest.getRemoteAddr();
         String historyAction = "SIGNUP".equalsIgnoreCase(record.getPurpose()) ? "SIGNUP" : "LOGIN";
-        loginHistoryRepository.save(new LoginHistory(user.getId(), user.getEmail(), user.getFullName(), historyAction, ip));
+        loginHistoryRepository.save(new LoginHistory(user.getId(), user.getEmail(), user.getFullName(), historyAction, null));
 
         String accessToken = tokenProvider.generateToken(user.getEmail(), user.getRole(), user.getFullName());
         Map<String, Object> response = new HashMap<>();
@@ -370,7 +372,7 @@ public class AuthController {
         }
 
         EmailOtp record = otpOpt.get();
-        if (record.isUsed() || LocalDateTime.now().isAfter(record.getExpiresAt())) {
+        if (record.isUsed() || LocalDateTime.now(ZoneOffset.UTC).isAfter(record.getExpiresAt())) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("message", "Verification session expired. Please sign in again."));
         }
@@ -379,7 +381,7 @@ public class AuthController {
                     .body(Map.of("message", "Resend limit reached. Please start over."));
         }
 
-        long elapsed = Duration.between(record.getLastSentAt(), LocalDateTime.now()).getSeconds();
+        long elapsed = Duration.between(record.getLastSentAt(), LocalDateTime.now(ZoneOffset.UTC)).getSeconds();
         if (elapsed < resendCooldownSeconds) {
             long wait = resendCooldownSeconds - elapsed;
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
@@ -392,7 +394,7 @@ public class AuthController {
         }
 
         String newCode = generateSixDigitOtp();
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneOffset.UTC);
         record.setOtpHash(passwordEncoder.encode(newCode));
         record.setAttempts(0);
         record.setResendCount(record.getResendCount() + 1);

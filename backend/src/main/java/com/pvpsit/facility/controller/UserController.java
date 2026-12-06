@@ -9,6 +9,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.ZoneOffset;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -31,8 +32,12 @@ public class UserController {
             map.put("email", user.getEmail());
             map.put("fullName", user.getFullName());
             map.put("role", user.getRole());
-            map.put("createdAt", user.getCreatedAt() != null ? user.getCreatedAt().toString() : null);
-            map.put("lastLogin", user.getLastLogin() != null ? user.getLastLogin().toString() : null);
+            map.put("createdAt", user.getCreatedAt() != null
+                    ? user.getCreatedAt().atOffset(ZoneOffset.UTC).toInstant().toString()
+                    : null);
+            map.put("lastLogin", user.getLastLogin() != null
+                    ? user.getLastLogin().atOffset(ZoneOffset.UTC).toInstant().toString()
+                    : null);
             map.put("avatarUrl", user.getAvatarUrl());
             return map;
         }).collect(Collectors.toList());

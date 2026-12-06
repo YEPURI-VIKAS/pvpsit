@@ -17,13 +17,13 @@ import {
   History,
 } from 'lucide-react';
 import { api, uploadImage } from '../lib/api';
+import { formatDeviceDateTime } from '../lib/date';
 import { useAuth } from '../context/AuthContext';
 
 interface LoginEntry {
   id: number;
   timestamp: string;
   action: string;
-  ipAddress?: string;
 }
 
 type ProfileTab = 'account' | 'password' | 'history';
@@ -633,22 +633,9 @@ const Profile = () => {
                           <p className="text-[13px] text-[#111827] flex items-center gap-2 flex-wrap">
                             <span className="font-mono text-[12px] text-[#111827]">{entry.action}</span>
                             <span className="font-mono text-[12px] text-[#4b5565] tabular-nums">
-                              {new Date(entry.timestamp).toLocaleString('en-US', {
-                                weekday: 'short',
-                                month: 'short',
-                                day: 'numeric',
-                                year: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                                hour12: true,
-                              })}
+                              {formatDeviceDateTime(entry.timestamp, undefined, '—')}
                             </span>
                           </p>
-                          {entry.ipAddress && (
-                            <p className="font-mono text-[11px] text-[#6b7487] mt-0.5 tabular-nums">
-                              {entry.ipAddress}
-                            </p>
-                          )}
                         </div>
                       </div>
                       {idx === 0 && (
