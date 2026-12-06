@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import Modal from '../components/ui/Modal';
 import { api } from '../lib/api';
+import { downloadCsv } from '../lib/csv';
+import type { AssetItem, FacilityItem } from '../lib/types';
 import { useAuth } from '../context/AuthContext';
 
 type Booking = {
@@ -33,19 +35,63 @@ const Bookings = () => {
   const isAdmin = user?.user_metadata?.role === 'Admin';
   const [loading, setLoading] = useState(true);
   const locationState = useLocation();
-  const [activeTab, setActiveTab] = useState<'schedule' | 'pending'>('schedule');
+  const navTab = (locationState.state as { tab?: 'schedule' | 'pending' } | null)?.tab;
+  const [activeTab, setActiveTab] = useState<'schedule' | 'pending'>(navTab || 'schedule');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const [facilities, setFacilities] = useState<any[]>([]);
-  const [assets, setAssets] = useState<any[]>([]);
+  const [facilities, setFacilities] = useState<FacilityItem[]>([]);
+  const [assets, setAssets] = useState<AssetItem[]>([]);
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
-  useEffect(() => {
-    if (locationState.state && (locationState.state as any).tab) {
-      setActiveTab((locationState.state as any).tab);
+  const fetchBookingsAndResources = async () => {
+    try {
+      setLoading(true);
+      const [bookingsData, facilitiesData, assetsData] = await Promise.all([
+        api.get<Booking[]>('/bookings'),
+        api.get<FacilityItem[]>('/facilities'),
+        api.get<AssetItem[]>('/assets'),
+      ]);
+      setSchedule(bookingsData);
+      setFacilities(facilitiesData);
+      setAssets(assetsData);
+    } catch (error) {
+      console.error('Error fetching data:', error);
+    } finally {
+      setLoading(false);
     }
-  }, [locationState.state]);
+  };
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      api.get<Booking[]>('/bookings'),
+      api.get<FacilityItem[]>('/facilities'),
+      api.get<AssetItem[]>('/assets'),
+    ])
+      .then(([bookingsData, facilitiesData, assetsData]) => {
+        if (!active) return;
+        setSchedule(bookingsData);
+        setFacilities(facilitiesData);
+        setAssets(assetsData);
+      })
+      .catch((error) => {
+        console.error('Error fetching data:', error);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    const handleAutoUpdate = () => {
+      void fetchBookingsAndResources();
+    };
+    window.addEventListener('bookings_auto_updated', handleAutoUpdate);
+
+    return () => {
+      active = false;
+      window.removeEventListener('bookings_auto_updated', handleAutoUpdate);
+    };
+  }, []);
 
   const handleUpdateStatus = async (id: string | number, status: string) => {
     try {
@@ -98,37 +144,6 @@ const Bookings = () => {
     } catch (error) {
       console.error('Error updating booking status:', error);
       alert('Failed to update booking status.');
-    }
-  };
-
-  useEffect(() => {
-    fetchBookingsAndResources();
-
-    const handleAutoUpdate = () => {
-      fetchBookingsAndResources();
-    };
-    window.addEventListener('bookings_auto_updated', handleAutoUpdate);
-
-    return () => {
-      window.removeEventListener('bookings_auto_updated', handleAutoUpdate);
-    };
-  }, []);
-
-  const fetchBookingsAndResources = async () => {
-    try {
-      setLoading(true);
-      const [bookingsData, facilitiesData, assetsData] = await Promise.all([
-        api.get<Booking[]>('/bookings'),
-        api.get<any[]>('/facilities'),
-        api.get<any[]>('/assets'),
-      ]);
-      setSchedule(bookingsData);
-      setFacilities(facilitiesData);
-      setAssets(assetsData);
-    } catch (error) {
-      console.error('Error fetching data:', error);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -231,7 +246,7 @@ const Bookings = () => {
 
     const timeString = `${newBooking.date} at ${formatTime(newBooking.startTime)} - ${formatTime(newBooking.endTime)}`;
 
-    let resolvedLocation = '';
+    let resolvedLocation: string;
     if (newBooking.resourceType === 'Facility') {
       const fac = facilities.find((f) => f.id === newBooking.resourceId);
       resolvedLocation = fac ? fac.name : newBooking.resourceId;
@@ -256,7 +271,7 @@ const Bookings = () => {
       const saved = await api.post<Booking>('/bookings', bookingToInsert);
       setSchedule([...schedule, saved]);
 
-      const savedId = (saved as any).id || bookingToInsert.id;
+      const savedId = saved.id || bookingToInsert.id;
       if (user?.email) {
         localStorage.setItem(`pvpsit_booking_owner_${savedId}`, user.email);
         localStorage.setItem(`pvpsit_booking_owner_role_${savedId}`, user?.user_metadata?.role || 'Student');
@@ -266,7 +281,9 @@ const Bookings = () => {
           const knownMap = JSON.parse(localStorage.getItem(knownStatusKey) || '{}');
           knownMap[String(savedId)] = 'Pending';
           localStorage.setItem(knownStatusKey, JSON.stringify(knownMap));
-        } catch {}
+        } catch {
+          // ignore localStorage parse error
+        }
 
         window.dispatchEvent(
           new CustomEvent('pvpsit_show_toast', {
@@ -290,27 +307,21 @@ const Bookings = () => {
         organizer: '',
       });
       setBookingError('');
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Error adding booking:', error);
-      alert('Failed to add booking.');
+      setBookingError(error instanceof Error ? error.message : 'Failed to add booking.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const handleExport = () => {
-    const headers = ['Booking ID', 'Event Title', 'Time', 'Location', 'Organizer', 'Status'];
-    const rows = schedule
-      .map((b) => `"${b.id}","${b.title}","${b.time}","${b.location}","${b.organizer}","${b.status}"`)
-      .join('\n');
-    const csvContent = 'data:text/csv;charset=utf-8,' + headers.join(',') + '\n' + rows;
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `bookings_report_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`bookings_report_${new Date().toISOString().split('T')[0]}.csv`, [
+      {
+        headers: ['Booking ID', 'Event Title', 'Time', 'Location', 'Organizer', 'Status'],
+        rows: schedule.map((b) => [b.id, b.title, b.time, b.location, b.organizer, b.status]),
+      },
+    ]);
   };
 
   const pendingCount = schedule.filter((s) => s.status === 'Pending').length;
@@ -934,7 +945,7 @@ const Bookings = () => {
                             Assets in room
                           </span>
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                            {assetsInFacility.map((ast: any) => (
+                            {assetsInFacility.map((ast: AssetItem) => (
                               <div
                                 key={ast.id}
                                 className="flex items-center gap-2.5 p-2 border border-[#111827]/[0.08] rounded-[8px] bg-[#f5f7fa]/60"

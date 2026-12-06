@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback, useRef } from 'react';
+﻿import { useState, useEffect, useRef } from 'react';
 import {
   User,
   Mail,
@@ -60,22 +60,24 @@ const Profile = () => {
     setTimeout(() => setToast((prev) => ({ ...prev, show: false })), 3500);
   };
 
-  const fetchLoginHistory = useCallback(async () => {
-    if (!user?.id) return;
-    setHistoryLoading(true);
-    try {
-      const data = await api.get<LoginEntry[]>(`/login-history/user/${user.id}`);
-      setLoginHistory(Array.isArray(data) ? data : []);
-    } catch (err) {
-      console.error('Failed to fetch login history:', err);
-    } finally {
-      setHistoryLoading(false);
-    }
-  }, [user?.id]);
-
+  const userId = user?.id;
   useEffect(() => {
-    fetchLoginHistory();
-  }, [fetchLoginHistory]);
+    if (!userId) return;
+    let active = true;
+    api.get<LoginEntry[]>(`/login-history/user/${userId}`)
+      .then((data) => {
+        if (active) setLoginHistory(Array.isArray(data) ? data : []);
+      })
+      .catch((err) => {
+        console.error('Failed to fetch login history:', err);
+      })
+      .finally(() => {
+        if (active) setHistoryLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
 
   const handleSaveProfile = async () => {
     if (!fullName.trim()) {
@@ -84,7 +86,7 @@ const Profile = () => {
     }
     setSavingProfile(true);
     try {
-      const res = await api.put<any>('/auth/profile', {
+      const res = await api.put<{ token?: string }>('/auth/profile', {
         fullName: fullName.trim(),
         avatarUrl: user?.user_metadata?.avatar_url || '',
       });
@@ -105,8 +107,8 @@ const Profile = () => {
 
       setIsEditingName(false);
       showToast('Profile updated');
-    } catch (err: any) {
-      showToast(err.message || 'Failed to update profile', 'error');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Failed to update profile', 'error');
     } finally {
       setSavingProfile(false);
     }
@@ -118,9 +120,9 @@ const Profile = () => {
 
     setIsUploadingAvatar(true);
     try {
-      const publicUrl = await uploadImage(file, 'facility-photos');
+      const publicUrl = await uploadImage(file);
 
-      await api.put<any>('/auth/profile', {
+      await api.put<{ token?: string }>('/auth/profile', {
         fullName: user?.user_metadata?.full_name || 'User',
         avatarUrl: publicUrl,
       });
@@ -137,8 +139,8 @@ const Profile = () => {
 
       showToast('Profile photo updated');
       if (fileInputRef.current) fileInputRef.current.value = '';
-    } catch (err: any) {
-      showToast(err.message || 'Failed to upload profile photo', 'error');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Failed to upload profile photo', 'error');
     } finally {
       setIsUploadingAvatar(false);
     }
@@ -148,7 +150,7 @@ const Profile = () => {
     if (!window.confirm('Remove your profile picture?')) return;
     setIsUploadingAvatar(true);
     try {
-      await api.put<any>('/auth/profile', {
+      await api.put<{ token?: string }>('/auth/profile', {
         fullName: user?.user_metadata?.full_name || 'User',
         avatarUrl: '',
       });
@@ -163,8 +165,8 @@ const Profile = () => {
         });
       }
       showToast('Profile photo removed');
-    } catch (err: any) {
-      showToast(err.message || 'Failed to remove photo', 'error');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Failed to remove photo', 'error');
     } finally {
       setIsUploadingAvatar(false);
     }
@@ -187,8 +189,8 @@ const Profile = () => {
       setNewPassword('');
       setConfirmPassword('');
       showToast('Password updated');
-    } catch (err: any) {
-      showToast(err.message || 'Failed to change password', 'error');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Failed to change password', 'error');
     } finally {
       setSavingPassword(false);
     }

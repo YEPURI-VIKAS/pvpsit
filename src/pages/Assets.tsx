@@ -2,6 +2,7 @@
 import { Plus, Search, Filter, Download, Monitor, Cpu, Armchair, BookOpen, Wifi, Volume2 } from 'lucide-react';
 import Modal from '../components/ui/Modal';
 import { api, uploadImage } from '../lib/api';
+import { downloadCsv } from '../lib/csv';
 import { useAuth } from '../context/AuthContext';
 
 type Asset = {
@@ -24,19 +25,21 @@ const Assets = () => {
   const [statusFilter, setStatusFilter] = useState('All');
 
   useEffect(() => {
-    fetchAssets();
+    let active = true;
+    api.get<Asset[]>('/assets')
+      .then((data) => {
+        if (active) setAssets(data);
+      })
+      .catch((error) => {
+        console.error('Error fetching assets:', error);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
-
-  const fetchAssets = async () => {
-    try {
-      const data = await api.get<Asset[]>('/assets');
-      setAssets(data);
-    } catch (error) {
-      console.error('Error fetching assets:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newAsset, setNewAsset] = useState({
@@ -57,11 +60,11 @@ const Assets = () => {
     if (!file) return;
     try {
       setUploading(true);
-      const url = await uploadImage(file, 'facility-photos');
+      const url = await uploadImage(file);
       setNewAsset((prev) => ({ ...prev, image: url }));
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      alert('Upload failed: ' + err.message);
+      alert('Upload failed: ' + (err instanceof Error ? err.message : 'Unknown error'));
     } finally {
       setUploading(false);
     }
@@ -72,7 +75,7 @@ const Assets = () => {
     if (!file) return;
     try {
       setUploading(true);
-      const url = await uploadImage(file, 'facility-photos');
+      const url = await uploadImage(file);
       if (selectedAsset) {
         const updated = await api.patch<Asset>(`/assets/${selectedAsset.id}`, {
           ...selectedAsset,
@@ -86,9 +89,9 @@ const Assets = () => {
           })
         );
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      alert('Upload failed: ' + err.message);
+      alert('Upload failed: ' + (err instanceof Error ? err.message : 'Unknown error'));
     } finally {
       setUploading(false);
     }
@@ -191,18 +194,12 @@ const Assets = () => {
   };
 
   const handleExport = () => {
-    const headers = ['Asset ID', 'Name', 'Category', 'Location', 'Status', 'Date Added'];
-    const rows = assets
-      .map((a) => `"${a.id}","${a.name}","${a.category}","${a.location}","${a.status}","${a.purchaseDate}"`)
-      .join('\n');
-    const csvContent = 'data:text/csv;charset=utf-8,' + headers.join(',') + '\n' + rows;
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `assets_report_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`assets_report_${new Date().toISOString().split('T')[0]}.csv`, [
+      {
+        headers: ['Asset ID', 'Name', 'Category', 'Location', 'Status', 'Date Added'],
+        rows: assets.map((a) => [a.id, a.name, a.category, a.location, a.status, a.purchaseDate]),
+      },
+    ]);
   };
 
   const filteredAssets = assets.filter(

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import Modal from '../components/ui/Modal';
 import { api, uploadImage } from '../lib/api';
+import type { BookingItem } from '../lib/types';
 import { useAuth } from '../context/AuthContext';
 
 type Facility = {
@@ -26,22 +27,63 @@ type Facility = {
 
 const Facilities = () => {
   const [facilities, setFacilities] = useState<Facility[]>([]);
-  const [activeBookings, setActiveBookings] = useState<any[]>([]);
+  const [activeBookings, setActiveBookings] = useState<BookingItem[]>([]);
   const { user } = useAuth();
   const isAdmin = user?.user_metadata?.role === 'Admin';
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
+  const fetchFacilities = async () => {
+    try {
+      const [facData, bookingsData] = await Promise.all([
+        api.get<Facility[]>('/facilities'),
+        api.get<BookingItem[]>('/bookings'),
+      ]);
+      facData.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+      setFacilities(facData);
+      setActiveBookings(
+        bookingsData.filter(
+          (b) => b.status === 'Confirmed' || b.status === 'Approved' || b.status === 'Pending'
+        )
+      );
+    } catch (error) {
+      console.error('Error fetching facilities:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    fetchFacilities();
+    let active = true;
+    Promise.all([
+      api.get<Facility[]>('/facilities'),
+      api.get<BookingItem[]>('/bookings'),
+    ])
+      .then(([facData, bookingsData]) => {
+        if (!active) return;
+        facData.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+        setFacilities(facData);
+        setActiveBookings(
+          bookingsData.filter(
+            (b) => b.status === 'Confirmed' || b.status === 'Approved' || b.status === 'Pending'
+          )
+        );
+      })
+      .catch((error) => {
+        console.error('Error fetching facilities:', error);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
 
     const handleAutoUpdate = () => {
-      fetchFacilities();
+      void fetchFacilities();
     };
     window.addEventListener('bookings_auto_updated', handleAutoUpdate);
 
     return () => {
+      active = false;
       window.removeEventListener('bookings_auto_updated', handleAutoUpdate);
     };
   }, []);
@@ -117,26 +159,6 @@ const Facilities = () => {
     return fac.status;
   };
 
-  const fetchFacilities = async () => {
-    try {
-      const [facData, bookingsData] = await Promise.all([
-        api.get<Facility[]>('/facilities'),
-        api.get<any[]>('/bookings'),
-      ]);
-      facData.sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
-      setFacilities(facData);
-      setActiveBookings(
-        bookingsData.filter(
-          (b) => b.status === 'Confirmed' || b.status === 'Approved' || b.status === 'Pending'
-        )
-      );
-    } catch (error) {
-      console.error('Error fetching facilities:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [newFacility, setNewFacility] = useState<{
     id: string;
@@ -174,11 +196,11 @@ const Facilities = () => {
     if (!file) return;
     try {
       setUploading(true);
-      const url = await uploadImage(file, 'facility-photos');
+      const url = await uploadImage(file);
       setNewFacility((prev) => ({ ...prev, image: url }));
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      alert('Upload failed: ' + err.message);
+      alert('Upload failed: ' + (err instanceof Error ? err.message : 'Unknown error'));
     } finally {
       setUploading(false);
     }
@@ -189,7 +211,7 @@ const Facilities = () => {
     if (!file) return;
     try {
       setUploading(true);
-      const url = await uploadImage(file, 'facility-photos');
+      const url = await uploadImage(file);
       if (selectedFacility) {
         const updated = await api.patch<Facility>(`/facilities/${selectedFacility.id}`, {
           ...selectedFacility,
@@ -203,9 +225,9 @@ const Facilities = () => {
           })
         );
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error(err);
-      alert('Upload failed: ' + err.message);
+      alert('Upload failed: ' + (err instanceof Error ? err.message : 'Unknown error'));
     } finally {
       setUploading(false);
     }
@@ -364,7 +386,9 @@ const Facilities = () => {
           const knownMap = JSON.parse(localStorage.getItem(knownStatusKey) || '{}');
           knownMap[String(id)] = 'Pending';
           localStorage.setItem(knownStatusKey, JSON.stringify(knownMap));
-        } catch {}
+        } catch {
+          // ignore localStorage parse errors
+        }
 
         window.dispatchEvent(
           new CustomEvent('pvpsit_show_toast', {
@@ -384,9 +408,9 @@ const Facilities = () => {
         setBookingSuccess(false);
         submittingRef.current = false;
       }, 2200);
-    } catch (error) {
+    } catch (error: unknown) {
       console.error('Error adding booking:', error);
-      setBookingError('Failed to save booking.');
+      setBookingError(error instanceof Error ? error.message : 'Failed to save booking.');
       submittingRef.current = false;
     } finally {
       setIsSubmitting(false);

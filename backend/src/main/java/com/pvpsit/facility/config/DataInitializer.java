@@ -2,7 +2,10 @@ package com.pvpsit.facility.config;
 
 import com.pvpsit.facility.model.*;
 import com.pvpsit.facility.repository.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
@@ -12,6 +15,11 @@ import java.util.List;
 
 @Component
 public class DataInitializer implements CommandLineRunner {
+
+    private static final Logger logger = LoggerFactory.getLogger(DataInitializer.class);
+
+    @Value("${app.seed-demo-data:true}")
+    private boolean seedDemoData;
 
     @Autowired
     private UserRepository userRepository;
@@ -36,17 +44,24 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
-        // Initialize Default Users
+        if (!seedDemoData) {
+            logger.info("Demo data seeding disabled (app.seed-demo-data=false).");
+            return;
+        }
+
+        // Initialize Default Users for local/demo mode
         if (userRepository.count() == 0) {
+            logger.warn("Seeding default demo accounts. Do not enable app.seed-demo-data=true in production!");
             User admin1 = new User("admin@pvpsit.edu", passwordEncoder.encode("admin"), "System Admin", "Admin");
             User admin2 = new User("admin1@pvpsit.edu.in", passwordEncoder.encode("admin123"), "Admin One", "Admin");
             User student1 = new User("student@pvpsit.edu", passwordEncoder.encode("student"), "Student User", "Student");
             User staff1 = new User("staff@pvpsit.edu", passwordEncoder.encode("staff"), "Faculty Staff", "Faculty / Staff");
             User faculty = new User("faculty@pvpsit.edu.in", passwordEncoder.encode("faculty123"), "Dr. Prasad", "Faculty / Staff");
-            
-            List<User> savedUsers = userRepository.saveAll(Arrays.asList(admin1, admin2, student1, staff1, faculty));
-            
-            // Seed initial login history
+
+            List<User> savedUsers = Arrays.asList(admin1, admin2, student1, staff1, faculty);
+            savedUsers.forEach(u -> u.setEmailVerified(true));
+            savedUsers = userRepository.saveAll(savedUsers);
+
             for (User u : savedUsers) {
                 loginHistoryRepository.save(new LoginHistory(u.getId(), u.getEmail(), u.getFullName(), "LOGIN", "127.0.0.1"));
             }
@@ -176,7 +191,6 @@ public class DataInitializer implements CommandLineRunner {
 
             facilityRepository.saveAll(defaultFacilities);
 
-            // Initialize Lecture Halls LH-101 to LH-105, LH-201 to LH-205, LH-301 to LH-305, LH-401 to LH-405
             for (int floor = 1; floor <= 4; floor++) {
                 for (int room = 1; room <= 5; room++) {
                     String id = String.format("LH-%d%02d", floor, room);
@@ -193,7 +207,6 @@ public class DataInitializer implements CommandLineRunner {
             }
         }
 
-        // Initialize Sample Assets
         if (assetRepository.count() == 0) {
             assetRepository.save(new Asset("AST-1001", "Sony 4K Laser Projector", "Equipment", "Main Auditorium", "Active", "May 10, 2026"));
             assetRepository.save(new Asset("AST-1002", "Dell Optiplex 7090 Desktop", "Computer", "CSE Lab 1", "Active", "Apr 15, 2026"));
@@ -202,7 +215,6 @@ public class DataInitializer implements CommandLineRunner {
             assetRepository.save(new Asset("AST-1005", "Bose Professional Sound System", "Audio", "Seminar Hall A", "Active", "Mar 20, 2026"));
         }
 
-        // Initialize Sample Bookings
         if (bookingRepository.count() == 0) {
             bookingRepository.save(new Booking(
                 "BKG-3001",
@@ -222,7 +234,6 @@ public class DataInitializer implements CommandLineRunner {
             ));
         }
 
-        // Initialize Sample Maintenance Tickets
         if (ticketRepository.count() == 0) {
             ticketRepository.save(new MaintenanceTicket(
                 "TKT-2001",

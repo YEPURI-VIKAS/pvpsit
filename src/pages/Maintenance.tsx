@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { Plus, Search, Filter, Download } from 'lucide-react';
 import Modal from '../components/ui/Modal';
 import { api } from '../lib/api';
+import { downloadCsv } from '../lib/csv';
 import { useAuth } from '../context/AuthContext';
 
 type Ticket = {
@@ -26,19 +27,21 @@ const Maintenance = () => {
   const [priorityFilter, setPriorityFilter] = useState(location.state?.priorityFilter || 'All');
 
   useEffect(() => {
-    fetchTickets();
+    let active = true;
+    api.get<Ticket[]>('/tickets')
+      .then((data) => {
+        if (active) setTickets(data);
+      })
+      .catch((error) => {
+        console.error('Error fetching tickets:', error);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
-
-  const fetchTickets = async () => {
-    try {
-      const data = await api.get<Ticket[]>('/tickets');
-      setTickets(data);
-    } catch (error) {
-      console.error('Error fetching tickets:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newTicket, setNewTicket] = useState({
@@ -124,18 +127,12 @@ const Maintenance = () => {
   };
 
   const handleExport = () => {
-    const headers = ['Ticket ID', 'Issue', 'Location', 'Priority', 'Status', 'Date', 'Assigned To'];
-    const rows = tickets
-      .map((t) => `"${t.id}","${t.title}","${t.location}","${t.priority}","${t.status}","${t.date}","${t.assignedTo}"`)
-      .join('\n');
-    const csvContent = 'data:text/csv;charset=utf-8,' + headers.join(',') + '\n' + rows;
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute('href', encodedUri);
-    link.setAttribute('download', `maintenance_report_${new Date().toISOString().split('T')[0]}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    downloadCsv(`maintenance_report_${new Date().toISOString().split('T')[0]}.csv`, [
+      {
+        headers: ['Ticket ID', 'Issue', 'Location', 'Priority', 'Status', 'Date', 'Assigned To'],
+        rows: tickets.map((t) => [t.id, t.title, t.location, t.priority, t.status, t.date, t.assignedTo]),
+      },
+    ]);
   };
 
   const filteredTickets = tickets.filter(

@@ -71,11 +71,24 @@ const getCategoryIcon = (cat: Category) => {
 
 const ITEMS_PER_PAGE = 10;
 
+function readNotifications(key: string): NotificationItem[] {
+  const saved = localStorage.getItem(key);
+  if (!saved) return [];
+  try {
+    return JSON.parse(saved) as NotificationItem[];
+  } catch (e) {
+    console.error('Failed to load notifications:', e);
+    return [];
+  }
+}
+
 const Notifications = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
   const notificationKey = `pvpsit_notifications_${user?.email}_${user?.user_metadata?.role || 'guest'}`;
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
+    readNotifications(notificationKey)
+  );
   const [activeCategory, setActiveCategory] = useState<Category>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [dateFrom, setDateFrom] = useState('');
@@ -83,22 +96,8 @@ const Notifications = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
 
-  const loadNotifications = () => {
-    const saved = localStorage.getItem(notificationKey);
-    if (saved) {
-      try {
-        setNotifications(JSON.parse(saved));
-      } catch (e) {
-        console.error('Failed to load notifications:', e);
-      }
-    } else {
-      setNotifications([]);
-    }
-  };
-
   useEffect(() => {
-    loadNotifications();
-    const handleSync = () => loadNotifications();
+    const handleSync = () => setNotifications(readNotifications(notificationKey));
     window.addEventListener('pvpsit_notifications_updated', handleSync);
     return () => window.removeEventListener('pvpsit_notifications_updated', handleSync);
   }, [notificationKey]);
@@ -133,12 +132,8 @@ const Notifications = () => {
   }, [notifications, activeCategory, searchQuery, dateFrom, dateTo]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
-  const paged = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
-
-  useEffect(() => {
-    setCurrentPage(1);
-    setSelectedIds(new Set());
-  }, [activeCategory, searchQuery, dateFrom, dateTo]);
+  const safePage = Math.min(currentPage, totalPages);
+  const paged = filtered.slice((safePage - 1) * ITEMS_PER_PAGE, safePage * ITEMS_PER_PAGE);
 
   const totalCount = notifications.length;
   const unreadCount = notifications.filter((n) => n.unread).length;
@@ -300,7 +295,11 @@ const Notifications = () => {
                 <button
                   key={cat.key}
                   type="button"
-                  onClick={() => setActiveCategory(cat.key)}
+                  onClick={() => {
+                    setActiveCategory(cat.key);
+                    setCurrentPage(1);
+                    setSelectedIds(new Set());
+                  }}
                   className={`h-8 px-3 rounded-[8px] text-[13px] font-medium transition-colors duration-150 cursor-pointer flex items-center gap-1.5 ${
                     activeCategory === cat.key
                       ? 'bg-[#111827] text-white'
@@ -498,25 +497,25 @@ const Notifications = () => {
         {filtered.length > ITEMS_PER_PAGE && (
           <div className="px-5 py-3.5 border-t border-[#111827]/[0.08] flex items-center justify-between bg-[#f5f7fa]/50">
             <p className="font-mono text-[12px] text-[#6b7487] tabular-nums">
-              {(currentPage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(currentPage * ITEMS_PER_PAGE, filtered.length)} of{' '}
+              {(safePage - 1) * ITEMS_PER_PAGE + 1}–{Math.min(safePage * ITEMS_PER_PAGE, filtered.length)} of{' '}
               {filtered.length}
             </p>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                disabled={currentPage === 1}
+                disabled={safePage === 1}
                 className="h-8 px-3 text-[12px] font-medium border border-[#111827]/[0.12] bg-white rounded-[8px] hover:bg-[#eceff4] flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 <ChevronLeft size={14} strokeWidth={1.5} /> Previous
               </button>
               <span className="font-mono text-[12px] text-[#111827] px-2 tabular-nums">
-                {currentPage} / {totalPages}
+                {safePage} / {totalPages}
               </span>
               <button
                 type="button"
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                disabled={currentPage === totalPages}
+                disabled={safePage === totalPages}
                 className="h-8 px-3 text-[12px] font-medium border border-[#111827]/[0.12] bg-white rounded-[8px] hover:bg-[#eceff4] flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
               >
                 Next <ChevronRight size={14} strokeWidth={1.5} />

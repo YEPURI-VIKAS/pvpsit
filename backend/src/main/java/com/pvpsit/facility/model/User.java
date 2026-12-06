@@ -26,6 +26,9 @@ public class User {
     private String avatarUrl;
 
     @Column
+    private Boolean emailVerified = false;
+
+    @Column
     private LocalDateTime createdAt = LocalDateTime.now();
 
     @Column
@@ -38,6 +41,7 @@ public class User {
         this.password = password;
         this.fullName = fullName;
         this.role = role;
+        this.emailVerified = false;
         this.createdAt = LocalDateTime.now();
         this.lastLogin = LocalDateTime.now();
     }
@@ -54,6 +58,8 @@ public class User {
     public void setRole(String role) { this.role = role; }
     public String getAvatarUrl() { return avatarUrl; }
     public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
+    public Boolean getEmailVerified() { return emailVerified; }
+    public void setEmailVerified(Boolean emailVerified) { this.emailVerified = emailVerified; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getLastLogin() { return lastLogin; }

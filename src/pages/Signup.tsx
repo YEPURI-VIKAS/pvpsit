@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import type { OtpChallengeResult } from '../context/AuthContext';
+import OtpVerificationForm from '../components/OtpVerificationForm';
 import { DoorOpen, Mail, Lock, User, AlertCircle, CheckCircle2, Shield, ChevronDown } from 'lucide-react';
 
 const Signup = () => {
@@ -11,9 +13,10 @@ const Signup = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [otpChallenge, setOtpChallenge] = useState<OtpChallengeResult | null>(null);
 
   const navigate = useNavigate();
-  const { signup } = useAuth();
+  const { signup, verifyOtp, resendOtp } = useAuth();
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,14 +24,19 @@ const Signup = () => {
     setError(null);
 
     try {
-      await signup(email, password, name, role);
-      setSuccess(true);
+      const result = await signup(email, password, name, role);
+      if (!result.otpRequired) {
+        setSuccess(true);
+        setLoading(false);
+        setTimeout(() => {
+          navigate('/');
+        }, 1500);
+        return;
+      }
+      setOtpChallenge(result);
       setLoading(false);
-      setTimeout(() => {
-        navigate('/login');
-      }, 3000);
-    } catch (err: any) {
-      setError(err.message || 'Account creation failed. Please try again.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Account creation failed. Please try again.');
       setLoading(false);
     }
   };
@@ -79,18 +87,34 @@ const Signup = () => {
                 <CheckCircle2 size={20} strokeWidth={1.5} className="text-[#16a34a]" />
               </div>
               <div className="space-y-1.5">
-                <h1 className="text-[20px] font-medium text-[#111827]">Account created</h1>
+                <h1 className="text-[20px] font-medium text-[#111827]">Email verified</h1>
                 <p className="text-[14px] text-[#4b5565]">
-                  Redirecting to sign in. Verify your email if required by your administrator.
+                  Your account is active. Redirecting to the dashboard.
                 </p>
               </div>
               <Link
-                to="/login"
+                to="/"
                 className="inline-flex items-center justify-center h-10 px-5 rounded-[8px] bg-[#111827] hover:bg-[#27272a] text-white text-[14px] font-medium transition-colors duration-150"
               >
-                Go to sign in
+                Go to dashboard
               </Link>
             </div>
+          ) : otpChallenge?.challengeToken ? (
+            <OtpVerificationForm
+              email={otpChallenge.email || email}
+              initialCooldown={otpChallenge.resendCooldownSeconds ?? 30}
+              submitLabel="Verify and activate account"
+              onVerify={async (code) => {
+                await verifyOtp(otpChallenge.challengeToken!, code);
+                setSuccess(true);
+                setTimeout(() => navigate('/'), 1200);
+              }}
+              onResend={() => resendOtp(otpChallenge.challengeToken!)}
+              onBack={() => {
+                setOtpChallenge(null);
+                setError(null);
+              }}
+            />
           ) : (
             <>
               <div className="mb-6">
@@ -197,7 +221,7 @@ const Signup = () => {
                   {loading ? (
                     <span className="flex items-center gap-2">
                       <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                      Creating account
+                      Sending verification code
                     </span>
                   ) : (
                     'Create account'

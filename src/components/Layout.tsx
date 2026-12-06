@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef } from 'react';
+﻿import { useState, useEffect, useRef, useCallback } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { api, checkAndReleaseFacilities } from '../lib/api';
+import type { AssetItem, BookingItem, FacilityItem, NotificationItem, TicketItem } from '../lib/types';
 
 const Sidebar = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) => {
   const { signOut } = useAuth();
@@ -126,37 +127,42 @@ const Sidebar = ({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) 
   );
 };
 
-interface NotificationItem {
-  id: number;
-  title: string;
-  desc: string;
-  time: string;
-  unread: boolean;
-}
-
 interface ToastItem {
   id: number;
   title: string;
   desc: string;
 }
 
+function readStoredNotifications(key: string): NotificationItem[] {
+  const saved = localStorage.getItem(key);
+  if (!saved) return [];
+  try {
+    return JSON.parse(saved) as NotificationItem[];
+  } catch {
+    return [];
+  }
+}
+
 const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
   const { user, signOut } = useAuth();
   const navigate = useNavigate();
+  const notificationKey = `pvpsit_notifications_${user?.email}_${user?.user_metadata?.role || 'guest'}`;
   const [showNotifications, setShowNotifications] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const toastTimersRef = useRef<Record<number, ReturnType<typeof setTimeout>>>({});
 
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [notifications, setNotifications] = useState<NotificationItem[]>(() =>
+    readStoredNotifications(notificationKey)
+  );
   const addNotifRef = useRef<(title: string, desc: string) => void>(() => {});
 
   const [showResults, setShowResults] = useState(false);
   const [dbData, setDbData] = useState<{
-    facilities: any[];
-    assets: any[];
-    tickets: any[];
+    facilities: FacilityItem[];
+    assets: AssetItem[];
+    tickets: TicketItem[];
   }>({ facilities: [], assets: [], tickets: [] });
 
   useEffect(() => {
@@ -173,9 +179,9 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
   const fetchSearchData = async () => {
     try {
       const [facRes, assetRes, ticketRes] = await Promise.all([
-        api.get<any[]>('/facilities'),
-        api.get<any[]>('/assets'),
-        api.get<any[]>('/tickets'),
+        api.get<FacilityItem[]>('/facilities'),
+        api.get<AssetItem[]>('/assets'),
+        api.get<TicketItem[]>('/tickets'),
       ]);
       setDbData({
         facilities: facRes || [],
@@ -216,47 +222,49 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
     ),
   };
 
-  const notificationKey = `pvpsit_notifications_${user?.email}_${user?.user_metadata?.role || 'guest'}`;
-
   const saveNotifs = (notifs: NotificationItem[]) => {
     localStorage.setItem(notificationKey, JSON.stringify(notifs));
     localStorage.setItem('pvpsit_notifications', JSON.stringify(notifs));
     window.dispatchEvent(new Event('pvpsit_notifications_updated'));
   };
 
-  const dismissToast = (id: number) => {
+  const dismissToast = useCallback((id: number) => {
     if (toastTimersRef.current[id]) {
       clearTimeout(toastTimersRef.current[id]);
       delete toastTimersRef.current[id];
     }
     setToasts((prev) => prev.filter((t) => t.id !== id));
-  };
+  }, []);
 
-  const showPopupToast = (title: string, desc: string) => {
-    const now = Date.now();
-    const normTitle = title.trim().toLowerCase();
-    const normDesc = desc.trim().toLowerCase();
-    const toastId = now + Math.floor(Math.random() * 1000);
+  const showPopupToast = useCallback(
+    (title: string, desc: string) => {
+      const now = Date.now();
+      const normTitle = title.trim().toLowerCase();
+      const normDesc = desc.trim().toLowerCase();
+      const toastId = now + Math.floor(Math.random() * 1000);
 
-    setToasts((prev) => {
-      const recentlyShown = prev.some(
-        (t) => t.title.trim().toLowerCase() === normTitle && t.desc.trim().toLowerCase() === normDesc
-      );
-      if (recentlyShown) return prev;
-      return [{ id: toastId, title, desc }, ...prev].slice(0, 3);
-    });
+      setToasts((prev) => {
+        const recentlyShown = prev.some(
+          (t) => t.title.trim().toLowerCase() === normTitle && t.desc.trim().toLowerCase() === normDesc
+        );
+        if (recentlyShown) return prev;
+        return [{ id: toastId, title, desc }, ...prev].slice(0, 3);
+      });
 
-    if (toastTimersRef.current[toastId]) {
-      clearTimeout(toastTimersRef.current[toastId]);
-    }
-    toastTimersRef.current[toastId] = setTimeout(() => {
-      dismissToast(toastId);
-    }, 6500);
-  };
+      if (toastTimersRef.current[toastId]) {
+        clearTimeout(toastTimersRef.current[toastId]);
+      }
+      toastTimersRef.current[toastId] = setTimeout(() => {
+        dismissToast(toastId);
+      }, 6500);
+    },
+    [dismissToast]
+  );
 
   useEffect(() => {
+    const timers = toastTimersRef.current;
     return () => {
-      Object.values(toastTimersRef.current).forEach((timer) => clearTimeout(timer));
+      Object.values(timers).forEach((timer) => clearTimeout(timer));
     };
   }, []);
 
@@ -284,22 +292,8 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
   });
 
   useEffect(() => {
-    const saved = localStorage.getItem(notificationKey);
-    try {
-      setNotifications(saved ? JSON.parse(saved) : []);
-    } catch {
-      setNotifications([]);
-    }
-  }, [notificationKey]);
-
-  useEffect(() => {
     const handleSync = () => {
-      const saved = localStorage.getItem(notificationKey);
-      if (saved) {
-        try {
-          setNotifications(JSON.parse(saved));
-        } catch {}
-      }
+      setNotifications(readStoredNotifications(notificationKey));
     };
     window.addEventListener('pvpsit_notifications_updated', handleSync);
 
@@ -311,14 +305,17 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
           if (parsed.length > 0 && parsed[0].unread) {
             showPopupToast(parsed[0].title, parsed[0].desc);
           }
-        } catch {}
+        } catch {
+          // ignore malformed storage payload
+        }
       }
     };
     window.addEventListener('storage', handleStorage);
 
-    const handleToast = (e: any) => {
-      if (e.detail && e.detail.title) {
-        addNotifRef.current(e.detail.title, e.detail.desc);
+    const handleToast = (e: Event) => {
+      const detail = (e as CustomEvent<{ title?: string; desc?: string }>).detail;
+      if (detail && detail.title) {
+        addNotifRef.current(detail.title, detail.desc || '');
       }
     };
     window.addEventListener('pvpsit_show_toast', handleToast);
@@ -328,21 +325,30 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('pvpsit_show_toast', handleToast);
     };
-  }, [notificationKey]);
+  }, [notificationKey, showPopupToast]);
 
   // Live WebSocket connection for instant cross-device notifications
   useEffect(() => {
     if (!user?.email) return;
 
     const resolveWsUrl = () => {
+      const token = localStorage.getItem('jwt_token');
       const explicitWs = import.meta.env.VITE_WS_URL;
-      if (explicitWs) return explicitWs;
-      const apiBase = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL;
-      if (apiBase && /^https?:\/\//i.test(apiBase)) {
-        return apiBase.replace(/^http/i, 'ws').replace(/\/api\/?$/, '') + '/ws';
+      let baseWs: string;
+      if (explicitWs) {
+        baseWs = explicitWs;
+      } else {
+        const apiBase = import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL;
+        if (apiBase && /^https?:\/\//i.test(apiBase)) {
+          baseWs = apiBase.replace(/^http/i, 'ws').replace(/\/api\/?$/, '') + '/ws';
+        } else {
+          const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+          baseWs = `${proto}//${window.location.host}/ws`;
+        }
       }
-      const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      return `${proto}//${window.location.host}/ws`;
+      if (!token) return baseWs;
+      const sep = baseWs.includes('?') ? '&' : '?';
+      return `${baseWs}${sep}token=${encodeURIComponent(token)}`;
     };
 
     let ws: WebSocket | null = null;
@@ -351,11 +357,18 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
 
     const connect = () => {
       if (unmounted) return;
+      const token = localStorage.getItem('jwt_token');
+      if (!token) return;
       try {
         ws = new WebSocket(resolveWsUrl());
         ws.onmessage = (event) => {
           try {
-            const payload = JSON.parse(event.data);
+            const payload = JSON.parse(event.data) as {
+              title?: string;
+              desc?: string;
+              email?: string;
+              role?: string;
+            };
             if (!payload || !payload.title) return;
 
             const userEmail = user?.email?.toLowerCase();
@@ -368,7 +381,9 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
             if (payload.title.toLowerCase().includes('booking')) {
               window.dispatchEvent(new Event('bookings_auto_updated'));
             }
-          } catch {}
+          } catch {
+            // ignore non-JSON frames
+          }
         };
         ws.onclose = () => {
           if (!unmounted) {
@@ -378,7 +393,9 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
         ws.onerror = () => {
           ws?.close();
         };
-      } catch {}
+      } catch {
+        // ignore WebSocket initialization errors
+      }
     };
 
     connect();
@@ -401,7 +418,7 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
 
     const pollBookings = async () => {
       try {
-        const bookings = await api.get<any[]>('/bookings');
+        const bookings = await api.get<BookingItem[]>('/bookings');
 
         if (isAdminUser) {
           const pending = bookings.filter((b) => b.status === 'Pending');
@@ -423,9 +440,11 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
         let knownMap: Record<string, string> = {};
         try {
           knownMap = JSON.parse(localStorage.getItem(knownStatusKey) || '{}');
-        } catch {}
+        } catch {
+          knownMap = {};
+        }
 
-        let updatedMap = { ...knownMap };
+        const updatedMap = { ...knownMap };
         let statusChanged = false;
 
         bookings.forEach((b) => {
@@ -454,7 +473,9 @@ const Header = ({ onMenuClick }: { onMenuClick: () => void }) => {
         if (statusChanged) {
           window.dispatchEvent(new Event('bookings_auto_updated'));
         }
-      } catch {}
+      } catch {
+        // ignore transient polling failure
+      }
     };
 
     pollBookings();

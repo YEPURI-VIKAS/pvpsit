@@ -3,7 +3,7 @@ spring:
     name: facility-management
   h2:
     console:
-      enabled: true
+      enabled: ${SPRING_H2_CONSOLE_ENABLED:false}
       path: /h2-console
   jpa:
     hibernate:
@@ -13,8 +13,25 @@ spring:
 
 app:
   jwt:
-    # A 256-bit key encoded in Base64 (or a long secret phrase for signing)
-    secret: ${APP_JWT_SECRET:dGhpc2lzYW1leHRyZW1lbHlzdHJvbmdzZWNyZXRrZXlmb3Jqd3R0b2tlbnNpZ25pbmdjYW1wdXNmYWNpbGl0eW1hbmFnZW1lbnQ=}
+    # Provide a strong Base64 or >=32-char secret via APP_JWT_SECRET in production.
+    # When blank, an ephemeral CSPRNG 256-bit key is generated at startup.
+    secret: ${APP_JWT_SECRET:}
     expiration-ms: 86400000 # 24 hours
+  cors:
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173}
+  seed-demo-data: ${APP_SEED_DEMO_DATA:true}
+  brevo:
+    api-key: ${BREVO_API_KEY:}
+    sender-email: ${BREVO_SENDER_EMAIL:noreply@pvpsit.edu}
+    sender-name: ${BREVO_SENDER_NAME:PVPSIT Facility Manager}
+    required: ${APP_BREVO_REQUIRED:false}
+  otp:
+    required: ${APP_OTP_REQUIRED:true}
+    expiration-seconds: ${APP_OTP_EXPIRATION_SECONDS:600}
+    max-attempts: 5
+    resend-cooldown-seconds: 30
+    # Never enable dev-expose in production; only for automated local testing without Brevo
+    dev-expose: ${APP_OTP_DEV_EXPOSE:false}
+
 server:
   port: ${PORT:8080}

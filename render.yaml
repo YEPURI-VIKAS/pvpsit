@@ -10,3 +10,19 @@ services:
         value: 8080
       - key: APP_JWT_SECRET
         generateValue: true
+      - key: SPRING_H2_CONSOLE_ENABLED
+        value: "false"
+      - key: APP_SEED_DEMO_DATA
+        value: "false"
+      - key: APP_OTP_REQUIRED
+        value: "true"
+      - key: APP_BREVO_REQUIRED
+        value: "true"
+      - key: APP_OTP_DEV_EXPOSE
+        value: "false"
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        value: "PVPSIT Facility Manager"

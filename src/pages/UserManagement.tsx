@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useCallback, Fragment } from 'react';
+﻿import { useState, useEffect, Fragment } from 'react';
 import {
   Search,
   Filter,
@@ -59,26 +59,29 @@ const UserManagement = () => {
     setTimeout(() => setToast((prev) => ({ ...prev, show: false })), 3000);
   };
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    try {
-      const [usersData, historyData] = await Promise.all([
-        api.get<User[]>('/users'),
-        api.get<LoginEntry[]>('/login-history'),
-      ]);
-      setUsers(Array.isArray(usersData) ? usersData : []);
-      setLoginHistory(Array.isArray(historyData) ? historyData : []);
-    } catch (err) {
-      console.error('Failed to fetch user data:', err);
-      showToast('Failed to load user data', 'error');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    let active = true;
+    const load = async () => {
+      try {
+        const [usersData, historyData] = await Promise.all([
+          api.get<User[]>('/users'),
+          api.get<LoginEntry[]>('/login-history'),
+        ]);
+        if (!active) return;
+        setUsers(Array.isArray(usersData) ? usersData : []);
+        setLoginHistory(Array.isArray(historyData) ? historyData : []);
+      } catch (err) {
+        console.error('Failed to fetch user data:', err);
+        if (active) showToast('Failed to load user data', 'error');
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    load();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleRoleChange = async (userId: string | number, newRole: string) => {
     if (newRole === 'Admin') {
@@ -97,8 +100,8 @@ const UserManagement = () => {
       await api.patch(`/users/${userId}/role`, { role: newRole });
       setUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, role: newRole } : u)));
       showToast(`Role updated to ${newRole}`);
-    } catch (err: any) {
-      showToast(err.message || 'Failed to update role', 'error');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Failed to update role', 'error');
     } finally {
       setActionLoading(null);
     }
@@ -113,8 +116,8 @@ const UserManagement = () => {
       setUsers((prev) => prev.filter((u) => u.id !== userId));
       setDeleteModal({ open: false, user: null });
       showToast('User removed');
-    } catch (err: any) {
-      showToast(err.message || 'Failed to delete user', 'error');
+    } catch (err: unknown) {
+      showToast(err instanceof Error ? err.message : 'Failed to delete user', 'error');
     } finally {
       setActionLoading(null);
     }

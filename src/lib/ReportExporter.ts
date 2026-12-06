@@ -29,7 +29,7 @@ export const exportToPDF = async (title: string, columns: string[], rows: string
     doc.save(`${filename}.pdf`);
   } catch (error) {
     console.error('PDF export failed. Make sure jspdf and jspdf-autotable are installed:', error);
-    throw new Error('PDF export is not available. Please install jspdf and jspdf-autotable.');
+    throw new Error('PDF export is not available. Please install jspdf and jspdf-autotable.', { cause: error });
   }
 };
 
@@ -49,6 +49,6 @@ export const exportToExcel = async (title: string, columns: string[], rows: stri
     XLSX.writeFile(workbook, `${filename}.xlsx`);
   } catch (error) {
     console.error('Excel export failed. Make sure xlsx is installed:', error);
-    throw new Error('Excel export is not available. Please install the xlsx package.');
+    throw new Error('Excel export is not available. Please install the xlsx package.', { cause: error });
   }
 };

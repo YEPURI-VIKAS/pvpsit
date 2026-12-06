@@ -1,25 +1,24 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import type { OtpChallengeResult } from '../context/AuthContext';
+import OtpVerificationForm from '../components/OtpVerificationForm';
 import { DoorOpen, Mail, Lock, AlertCircle } from 'lucide-react';
 
 const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [otpChallenge, setOtpChallenge] = useState<OtpChallengeResult | null>(null);
 
   const navigate = useNavigate();
   const location = useLocation();
-  const { login } = useAuth();
-  const from = location.state?.from?.pathname || '/';
-
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.get('error') === 'account_deleted') {
-      setError('Access denied: your account has been deactivated by an administrator.');
-    }
-  }, [location.search]);
+  const { login, verifyOtp, resendOtp } = useAuth();
+  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/';
+  const isDeletedRedirect = new URLSearchParams(location.search).get('error') === 'account_deleted';
+  const [error, setError] = useState<string | null>(
+    isDeletedRedirect ? 'Access denied: your account has been deactivated by an administrator.' : null
+  );
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,10 +26,15 @@ const Login = () => {
     setError(null);
 
     try {
-      await login(email, password);
-      navigate(from, { replace: true });
-    } catch (err: any) {
-      setError(err.message || 'Sign-in failed. Verify your email and password.');
+      const result = await login(email, password);
+      if (!result.otpRequired) {
+        navigate(from, { replace: true });
+        return;
+      }
+      setOtpChallenge(result);
+      setLoading(false);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Sign-in failed. Verify your email and password.');
       setLoading(false);
     }
   };
@@ -75,98 +79,117 @@ const Login = () => {
 
       <main className="flex-1 flex items-center justify-center px-4 py-12">
         <div className="surface-card rounded-[16px] p-6 sm:p-8 max-w-md w-full animate-page-enter">
-          <div className="mb-6">
-            <h1 className="text-[24px] leading-8 font-medium text-[#111827]">Sign in</h1>
-            <p className="text-[14px] text-[#4b5565] mt-1">
-              Use your PVPSIT institutional email
-            </p>
-          </div>
-
-          <form className="space-y-4" onSubmit={handleLogin}>
-            {error && (
-              <div className="bg-[#dc2626]/[0.06] border border-[#dc2626]/20 px-3.5 py-3 rounded-[8px] flex items-start gap-2.5">
-                <AlertCircle className="text-[#dc2626] shrink-0 mt-0.5" size={16} strokeWidth={1.5} />
-                <p className="text-[13px] text-[#dc2626] leading-5">{error}</p>
+          {otpChallenge?.challengeToken ? (
+            <OtpVerificationForm
+              email={otpChallenge.email || email}
+              initialCooldown={otpChallenge.resendCooldownSeconds ?? 30}
+              submitLabel="Verify and sign in"
+              onVerify={async (code) => {
+                await verifyOtp(otpChallenge.challengeToken!, code);
+                navigate(from, { replace: true });
+              }}
+              onResend={() => resendOtp(otpChallenge.challengeToken!)}
+              onBack={() => {
+                setOtpChallenge(null);
+                setError(null);
+              }}
+            />
+          ) : (
+            <>
+              <div className="mb-6">
+                <h1 className="text-[24px] leading-8 font-medium text-[#111827]">Sign in</h1>
+                <p className="text-[14px] text-[#4b5565] mt-1">
+                  Use your PVPSIT institutional email
+                </p>
               </div>
-            )}
 
-            <div>
-              <label htmlFor="login-email" className="block text-[13px] font-medium text-[#111827] mb-1.5">
-                Email address
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Mail size={16} strokeWidth={1.5} className="text-[#6b7487]" />
+              <form className="space-y-4" onSubmit={handleLogin}>
+                {error && (
+                  <div className="bg-[#dc2626]/[0.06] border border-[#dc2626]/20 px-3.5 py-3 rounded-[8px] flex items-start gap-2.5">
+                    <AlertCircle className="text-[#dc2626] shrink-0 mt-0.5" size={16} strokeWidth={1.5} />
+                    <p className="text-[13px] text-[#dc2626] leading-5">{error}</p>
+                  </div>
+                )}
+
+                <div>
+                  <label htmlFor="login-email" className="block text-[13px] font-medium text-[#111827] mb-1.5">
+                    Email address
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <Mail size={16} strokeWidth={1.5} className="text-[#6b7487]" />
+                    </div>
+                    <input
+                      id="login-email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      className="block w-full h-10 pl-9 pr-3 bg-white border border-[#111827]/[0.14] rounded-[8px] text-[14px] text-[#111827] placeholder-[#6b7487] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15 transition-[border-color,box-shadow] duration-150"
+                      placeholder="name@pvpsit.edu"
+                    />
+                  </div>
                 </div>
-                <input
-                  id="login-email"
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="block w-full h-10 pl-9 pr-3 bg-white border border-[#111827]/[0.14] rounded-[8px] text-[14px] text-[#111827] placeholder-[#6b7487] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15 transition-[border-color,box-shadow] duration-150"
-                  placeholder="name@pvpsit.edu"
-                />
-              </div>
-            </div>
 
-            <div>
-              <label htmlFor="login-password" className="block text-[13px] font-medium text-[#111827] mb-1.5">
-                Password
-              </label>
-              <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <Lock size={16} strokeWidth={1.5} className="text-[#6b7487]" />
+                <div>
+                  <label htmlFor="login-password" className="block text-[13px] font-medium text-[#111827] mb-1.5">
+                    Password
+                  </label>
+                  <div className="relative">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <Lock size={16} strokeWidth={1.5} className="text-[#6b7487]" />
+                    </div>
+                    <input
+                      id="login-password"
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      className="block w-full h-10 pl-9 pr-3 bg-white border border-[#111827]/[0.14] rounded-[8px] text-[14px] text-[#111827] placeholder-[#6b7487] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15 transition-[border-color,box-shadow] duration-150"
+                      placeholder="Enter password"
+                    />
+                  </div>
                 </div>
-                <input
-                  id="login-password"
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="block w-full h-10 pl-9 pr-3 bg-white border border-[#111827]/[0.14] rounded-[8px] text-[14px] text-[#111827] placeholder-[#6b7487] focus:outline-none focus:border-[#111827] focus:ring-2 focus:ring-[#111827]/15 transition-[border-color,box-shadow] duration-150"
-                  placeholder="Enter password"
-                />
+
+                <div className="flex items-center justify-between pt-1">
+                  <label htmlFor="remember-me" className="flex items-center gap-2 text-[13px] text-[#4b5565] cursor-pointer">
+                    <input
+                      id="remember-me"
+                      name="remember-me"
+                      type="checkbox"
+                      className="h-4 w-4 text-[#111827] focus:ring-[#111827] border-[#111827]/20 rounded-[4px]"
+                    />
+                    Remember this device
+                  </label>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full h-10 px-4 rounded-[8px] bg-[#111827] hover:bg-[#27272a] active:scale-[0.98] text-white text-[14px] font-medium flex items-center justify-center transition-[background-color,transform] duration-150 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111827]"
+                >
+                  {loading ? (
+                    <span className="flex items-center gap-2">
+                      <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
+                      Sending verification code
+                    </span>
+                  ) : (
+                    'Continue'
+                  )}
+                </button>
+              </form>
+
+              <div className="mt-6 pt-5 border-t border-[#111827]/[0.08] flex items-center justify-between text-[13px]">
+                <span className="text-[#6b7487]">New to the portal?</span>
+                <Link
+                  to="/signup"
+                  className="font-medium text-[#111827] hover:underline transition-colors duration-150"
+                >
+                  Create an account
+                </Link>
               </div>
-            </div>
-
-            <div className="flex items-center justify-between pt-1">
-              <label htmlFor="remember-me" className="flex items-center gap-2 text-[13px] text-[#4b5565] cursor-pointer">
-                <input
-                  id="remember-me"
-                  name="remember-me"
-                  type="checkbox"
-                  className="h-4 w-4 text-[#111827] focus:ring-[#111827] border-[#111827]/20 rounded-[4px]"
-                />
-                Remember this device
-              </label>
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full h-10 px-4 rounded-[8px] bg-[#111827] hover:bg-[#27272a] active:scale-[0.98] text-white text-[14px] font-medium flex items-center justify-center transition-[background-color,transform] duration-150 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#111827]"
-            >
-              {loading ? (
-                <span className="flex items-center gap-2">
-                  <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                  Signing in
-                </span>
-              ) : (
-                'Sign in'
-              )}
-            </button>
-          </form>
-
-          <div className="mt-6 pt-5 border-t border-[#111827]/[0.08] flex items-center justify-between text-[13px]">
-            <span className="text-[#6b7487]">New to the portal?</span>
-            <Link
-              to="/signup"
-              className="font-medium text-[#111827] hover:underline transition-colors duration-150"
-            >
-              Create an account
-            </Link>
-          </div>
+            </>
+          )}
         </div>
       </main>
 

@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react';
+﻿import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Users,
@@ -11,11 +11,20 @@ import {
   Monitor,
   Download,
 } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { api } from '../lib/api';
+import { downloadCsv } from '../lib/csv';
+import type { AssetItem, BookingItem, FacilityItem, NotificationItem, TicketItem } from '../lib/types';
 import { useAuth } from '../context/AuthContext';
 
-const CustomTooltip = ({ active, payload, label }: any) => {
+interface ChartTooltipProps {
+  active?: boolean;
+  payload?: Array<{ value?: number }>;
+  label?: string;
+}
+
+const CustomTooltip = ({ active, payload, label }: ChartTooltipProps) => {
   if (active && payload && payload.length) {
     return (
       <div className="surface-floating px-3 py-2 rounded-[10px]">
@@ -34,8 +43,15 @@ interface StatItem {
   value: string;
   change: string;
   trend: 'up' | 'down' | 'neutral';
-  icon: any;
+  icon: LucideIcon;
   path: string;
+}
+
+interface RecentActivityItem {
+  id: string | number;
+  text: string;
+  time: string;
+  type: string;
 }
 
 const Dashboard = () => {
@@ -62,7 +78,7 @@ const Dashboard = () => {
     { name: 'Sun', usage: 0 },
   ]);
 
-  const [recentActivities, setRecentActivities] = useState<any[]>([]);
+  const [recentActivities, setRecentActivities] = useState<RecentActivityItem[]>([]);
   const [selectedWeek, setSelectedWeek] = useState<'This Week' | 'Last Week'>('This Week');
 
   const handleGenerateReport = () => {
@@ -70,29 +86,16 @@ const Dashboard = () => {
     setReportGenerated(false);
 
     setTimeout(() => {
-      const headers = ['Metric', 'Value', 'Detail'];
-      const statsRows = stats.map((s) => `"${s.title}","${s.value}","${s.change}"`).join('\n');
-
-      const activityHeaders = ['ID', 'Activity', 'Time', 'Type'];
-      const activityRows = recentActivities.map((a) => `"${a.id}","${a.text}","${a.time}","${a.type}"`).join('\n');
-
-      const csvContent =
-        'data:text/csv;charset=utf-8,' +
-        headers.join(',') +
-        '\n' +
-        statsRows +
-        '\n\n' +
-        activityHeaders.join(',') +
-        '\n' +
-        activityRows;
-
-      const encodedUri = encodeURI(csvContent);
-      const link = document.createElement('a');
-      link.setAttribute('href', encodedUri);
-      link.setAttribute('download', `facility_report_${new Date().toISOString().split('T')[0]}.csv`);
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      downloadCsv(`facility_report_${new Date().toISOString().split('T')[0]}.csv`, [
+        {
+          headers: ['Metric', 'Value', 'Detail'],
+          rows: stats.map((s) => [s.title, s.value, s.change]),
+        },
+        {
+          headers: ['ID', 'Activity', 'Time', 'Type'],
+          rows: recentActivities.map((a) => [a.id, a.text, a.time, a.type]),
+        },
+      ]);
 
       setIsGenerating(false);
       setReportGenerated(true);
@@ -100,13 +103,13 @@ const Dashboard = () => {
     }, 600);
   };
 
-  const fetchDashboardStats = async () => {
+  const fetchDashboardStats = useCallback(async () => {
     try {
       const [facilities, tickets, assets, bookings] = await Promise.all([
-        api.get<any[]>('/facilities'),
-        api.get<any[]>('/tickets'),
-        api.get<any[]>('/assets'),
-        api.get<any[]>('/bookings'),
+        api.get<FacilityItem[]>('/facilities'),
+        api.get<TicketItem[]>('/tickets'),
+        api.get<AssetItem[]>('/assets'),
+        api.get<BookingItem[]>('/bookings'),
       ]);
 
       const availableFacilities = facilities.filter((f) => f.status === 'Available').length;
@@ -223,17 +226,17 @@ const Dashboard = () => {
     } catch (error) {
       console.error('Error fetching dashboard stats:', error);
     }
-  };
+  }, [selectedWeek]);
 
-  const loadNotifications = () => {
+  const loadNotifications = useCallback(() => {
     const saved = localStorage.getItem(notificationKey);
-    let activities: any[] = [];
+    let activities: RecentActivityItem[] = [];
     if (saved) {
       try {
-        const parsed = JSON.parse(saved);
-        const seenIds = new Set();
-        const seenContent = new Set();
-        const uniqueParsed = parsed.filter((item: any) => {
+        const parsed = JSON.parse(saved) as NotificationItem[];
+        const seenIds = new Set<number>();
+        const seenContent = new Set<string>();
+        const uniqueParsed = parsed.filter((item) => {
           const contentKey = `${item.title.trim()}-${item.desc.trim()}`;
           if (seenIds.has(item.id) || seenContent.has(contentKey)) return false;
           seenIds.add(item.id);
@@ -241,7 +244,7 @@ const Dashboard = () => {
           return true;
         });
 
-        activities = uniqueParsed.map((item: any, i: number) => {
+        activities = uniqueParsed.map((item, i) => {
           let type = 'system';
           const title = item.title.toLowerCase();
           if (title.includes('maintenance') || title.includes('ticket')) {
@@ -272,11 +275,13 @@ const Dashboard = () => {
       ];
     }
     setRecentActivities(activities.slice(0, 4));
-  };
+  }, [notificationKey]);
 
   useEffect(() => {
-    fetchDashboardStats();
-    loadNotifications();
+    const initTimer = setTimeout(() => {
+      fetchDashboardStats();
+      loadNotifications();
+    }, 0);
 
     const interval = setInterval(() => {
       fetchDashboardStats();
@@ -290,10 +295,11 @@ const Dashboard = () => {
 
     window.addEventListener('pvpsit_notifications_updated', handleSync);
     return () => {
+      clearTimeout(initTimer);
       clearInterval(interval);
       window.removeEventListener('pvpsit_notifications_updated', handleSync);
     };
-  }, [selectedWeek]);
+  }, [fetchDashboardStats, loadNotifications]);
 
   return (
     <div className="space-y-6 relative">
